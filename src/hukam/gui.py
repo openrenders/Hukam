@@ -239,22 +239,35 @@ class Window(Gtk.ApplicationWindow):
 		except (OSError, json.JSONDecodeError, ValueError) as error:
 			self.set_feedback("Could not load configuration: " + str(error), True)
 
+	def sync_editor(self):
+		for item in self.commands:
+			if "command_entry" not in item:
+				continue
+			item["command"] = item["command_entry"].get_text()
+			item["phrases"] = [
+				row["entry"].get_text() for row in item["phrase_rows"]
+			]
+
 	def add_command(self, _button):
+		self.sync_editor()
 		self.commands.append({"command": "", "phrases": [""], "phrase_rows": []})
 		self.render_commands()
 		self.set_feedback("New command added. Set its command and trigger phrase before saving.")
 
 	def remove_command(self, _button, item):
+		self.sync_editor()
 		if item in self.commands:
 			self.commands.remove(item)
 			self.render_commands()
 			self.set_feedback("Command removed. Save changes to apply.")
 
 	def add_phrase(self, _button, item):
+		self.sync_editor()
 		item["phrases"].append("")
 		self.render_commands()
 
 	def remove_phrase(self, _button, item, phrase_row):
+		self.sync_editor()
 		if phrase_row in item["phrase_rows"]:
 			item["phrase_rows"].remove(phrase_row)
 			self.render_commands()
@@ -325,10 +338,11 @@ class Window(Gtk.ApplicationWindow):
 				row.append(entry)
 				remove_phrase = Gtk.Button(label="×")
 				remove_phrase.set_tooltip_text("Remove this phrase")
-				remove_phrase.connect("clicked", self.remove_phrase, item, row)
+				row_model = {"widget": row, "entry": entry}
+				remove_phrase.connect("clicked", self.remove_phrase, item, row_model)
 				row.append(remove_phrase)
 				content.append(row)
-				item["phrase_rows"].append({"widget": row, "entry": entry})
+				item["phrase_rows"].append(row_model)
 
 			self.command_list.append(card)
 
@@ -357,6 +371,8 @@ class Window(Gtk.ApplicationWindow):
 				phrases.append(phrase)
 			if not phrases:
 				raise ValueError(f"Command {index}: add at least one trigger phrase.")
+			item["command"] = command_text
+			item["phrases"] = phrases
 			commands.append({"phrases": phrases, "command": command})
 
 		if not commands:
