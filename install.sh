@@ -226,7 +226,10 @@ if [[ -z "$GUI_CHOICE" ]]; then
 	fi
 fi
 if [[ "$GUI_CHOICE" == "enabled" && "$GUI_AVAILABLE" != true ]]; then
-	fail "GUI requested but GTK4 bindings are unavailable for /usr/bin/python3. Install python3-gi and gir1.2-gtk-4.0, then rerun with --with-gui."
+	if [[ "$GUI_OVERRIDE" == "enabled" ]]; then
+		fail "GUI requested but GTK4 bindings are unavailable for /usr/bin/python3. Install python3-gi and gir1.2-gtk-4.0, then rerun with --with-gui."
+	fi
+	printf "The saved GUI preference is enabled, but GTK4 is unavailable right now. Skipping GUI setup; the core service is unaffected.\\n"
 fi
 printf 'gui=%s\n' "$GUI_CHOICE" > "$GUI_STATE"
 GUI_LAUNCHER="$USER_BIN/hukam-gui"
@@ -234,7 +237,7 @@ DATA_HOME="$HOME/.local/share"
 if [[ -v XDG_DATA_HOME && -n "$XDG_DATA_HOME" ]]; then DATA_HOME="$XDG_DATA_HOME"; fi
 DESKTOP_FILE="$DATA_HOME/applications/hukam.desktop"
 ICON_FILE="$DATA_HOME/icons/hicolor/scalable/apps/hukam.svg"
-if [[ "$GUI_CHOICE" == "enabled" ]]; then
+if [[ "$GUI_CHOICE" == "enabled" && "$GUI_AVAILABLE" == true ]]; then
 	mkdir -p "$(dirname -- "$DESKTOP_FILE")" "$(dirname -- "$ICON_FILE")"
 	cat > "$GUI_LAUNCHER" <<EOF
 #!/usr/bin/env bash
