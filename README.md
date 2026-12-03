@@ -59,7 +59,7 @@ The GUI requires GTK4 introspection bindings for the system Python. On Debian/Ub
 
 When enabled, the GUI adds a `hukam-gui` launcher, an application-menu entry, and the Hukam SVG icon. It provides service controls, a JSON configuration editor, and recent service logs. Configuration edits are saved atomically and automatically reloaded by the listener.
 
- If `~/.local/bin` is not in your PATH, add this to your shell profile:
+If `~/.local/bin` is not in your PATH, add this to your shell profile:
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
@@ -179,7 +179,7 @@ journalctl --user -u hukam.service -n 80 --no-pager
 
 ## Uninstall
 
-Run `bash uninstall.sh`. It removes the command launcher and user service, then asks whether to delete the cloned directory too. Keeping the directory preserves your configuration and model.
+Run `bash uninstall.sh`. It removes the command launcher, optional GUI launcher/menu entry/icon, and user service, then asks whether to delete the cloned directory too. Keeping the directory preserves your configuration and model.
 
 ## Privacy
 
