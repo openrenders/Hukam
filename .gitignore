@@ -1,0 +1,10 @@
+/.venv/
+/model/*
+!/model/.gitkeep
+/logs/*
+!/logs/.gitkeep
+/config/config.json
+/__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
