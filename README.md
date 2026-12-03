@@ -5,13 +5,13 @@
 > حکم دو، کام لو۔
 > Hukam do, kaam lo.
 
-Hukam continuously listens for configured phrases using offline Vosk speech recognition and runs their associated commands. Normal command recognition uses a constrained grammar containing only configured phrases. Commands are argument arrays and are never interpreted by a shell.
+Hukam continuously listens for configured phrases using offline Vosk speech recognition and runs their associated commands. Recognition uses the model's unrestricted vocabulary; a command runs only when the completed transcript exactly matches a configured phrase and every recognized word meets the confidence threshold. Commands are argument arrays and are never interpreted by a shell.
 
 ## Design goals
 
 Hukam is designed to run on modest and low-power computers. It uses Vosk's small English model by default rather than requiring a larger, more resource-intensive speech model. The trade-off is that recognition is vocabulary- and pronunciation-sensitive: uncommon names and words may be missing from the model entirely.
 
-Hukam's name is the application name, not a required spoken wake word. The default examples use ordinary English phrases that are more likely to exist in the small model's vocabulary. Users should choose short, distinct phrases and test them with debug mode before relying on them.
+Hukam's name is the application name, not a required spoken wake word. Commands are recognized independently, without prefixes or wake words. Because the unrestricted decoder is used to avoid grammar-forced false matches, recognition may use more CPU than the former restricted-grammar mode.
 
 ## Status
 
@@ -57,7 +57,7 @@ bash install.sh --without-gui
 
 The GUI requires GTK4 introspection bindings for the system Python. On Debian/Ubuntu, these are provided by `python3-gi` and `gir1.2-gtk-4.0`. The installer does not install system packages or invoke sudo. Without GTK4, the CLI and voice service still work normally.
 
-When enabled, the GUI adds a `hukam-gui` launcher, an application-menu entry, and the Hukam SVG icon. Its visual command manager lets you add and remove commands and their trigger phrases, including multiple phrases for one command. It also has a toggleable right-hand log sidebar that refreshes automatically with newest entries at the top. Service controls and the speech-debug setting are available in the main window. Changes are saved atomically and automatically reloaded by the listener; the raw JSON is not exposed in the GUI.
+When enabled, the GUI adds a `hukam-gui` launcher, an application-menu entry, and the Hukam SVG icon. Its compact command manager lets you add and remove commands and their trigger phrases, including multiple phrases for one command. It also has a toggleable right-hand log sidebar that refreshes automatically with newest entries at the top. Service controls, speech-debug logging, and the minimum word-confidence setting are available in the main window. Changes are saved atomically and automatically reloaded by the listener; the raw JSON is not exposed in the GUI.
 
 If `~/.local/bin` is not in your PATH, add this to your shell profile:
 
@@ -109,6 +109,9 @@ To inspect what the model hears, enable the top-level `debug` option in `config/
 		"block_size": 8000,
 		"device": null
 	},
+	"recognition": {
+		"confidence_threshold": 0.65
+	},
 	"commands": [
 		{
 			"phrases": ["hello computer", "computer start"],
@@ -124,9 +127,7 @@ Save the file and wait about a second for the automatic configuration reload. No
 hukam logs
 ```
 
-With debug enabled, Hukam runs a second Vosk recognizer using the model's broader vocabulary and logs changing partial transcripts as `DEBUG partial:` plus completed utterances as `DEBUG heard:`. Use this to test candidate phrases before adding them to your command configuration.
-
-**Important:** debug transcripts are for diagnosis only. They do not run commands and do not change the configured command grammar. If the model consistently recognizes a phrase differently, you can either use the recognized wording or try another phrase. Set `"debug": false` when finished; the setting reloads automatically. Debug mode uses extra CPU because it runs a second recognizer.
+Debug mode logs partial transcripts as `DEBUG partial:` and completed unrestricted transcripts as `DEBUG heard:`, including the weakest word-confidence score. Debug mode does not start a second recognizer and does not change command matching. Set `"debug": false` when finished if you do not want recognized speech written to the journal.
 
 ### Bash completion
 
@@ -146,13 +147,16 @@ Edit `config/config.json`. The installer copies `config/config.example.json` onl
 - `audio.sample_rate` — microphone sample rate (default `16000`).
 - `audio.block_size` — audio callback block size (default `8000`).
 - `audio.device` — input device name/index, or `null` for the system default.
+- `recognition.confidence_threshold` — minimum confidence required for **every word** in a recognized command (default `0.65`, range `0.0`–`1.0`).
 - `commands` — phrase lists and their command argument arrays.
+
+A command is executed only when the unrestricted final transcript exactly matches one configured phrase and every word's confidence is at least the configured threshold. If Vosk does not provide word-level confidence data, Hukam rejects the candidate rather than running it. This is a conservative filter, not a guarantee that speech recognition can never make a mistake. Raise the threshold to reject more uncertain matches; lower it if your voice or microphone consistently produces low scores.
 
 Other behavior:
 
 - Multiple phrases can map to the same command.
 - Each command is an argument array; shell expansion, pipes, and redirects are not implied.
-- Phrase and debug changes reload automatically while the listener is running.
+- Phrase, confidence threshold, and debug changes reload automatically while the listener is running.
 - Invalid edits do not replace the last known-good configuration.
 - Duplicate phrases are ignored after their first occurrence and reported when that config revision is loaded.
 - Audio-device settings take effect after restarting the service.
