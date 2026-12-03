@@ -1,9 +1,18 @@
 {
-	"audio": {"sample_rate": 16000, "block_size": 8000, "device": null},
+	"audio": {
+		"sample_rate": 16000,
+		"block_size": 8000,
+		"device": null
+	},
 	"commands": [
 		{
-			"phrases": ["hello hukam"],
-			"command": ["/usr/bin/notify-send", "Hukam", "Voice command received"]
+			"phrases": [
+				"hello hukam"
+			],
+			"command": [
+				"/usr/bin/echo",
+				"Hukam command received"
+			]
 		}
 	]
 }
