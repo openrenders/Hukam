@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Optional GTK4 control panel for the existing Hukam systemd service."""
+"""Optional GTK4 command manager for the existing Hukam service."""
 
 import json
 import os
+import shlex
 import subprocess
 import tempfile
 from pathlib import Path
@@ -16,147 +17,374 @@ ROOT = Path(os.environ.get("HUKAM_ROOT", Path(__file__).resolve().parents[2])).r
 CONFIG = ROOT / "config" / "config.json"
 
 
-def command(args):
-	return subprocess.run(args, text=True, stdout=subprocess.PIPE,
-		stderr=subprocess.STDOUT, check=False, timeout=8)
+def run_command(args):
+	return subprocess.run(
+		args,
+		text=True,
+		stdout=subprocess.PIPE,
+		stderr=subprocess.STDOUT,
+		check=False,
+		timeout=8
+	)
+
+
+def read_config():
+	data = json.loads(CONFIG.read_text(encoding="utf-8"))
+	if not isinstance(data, dict):
+		raise ValueError("The configuration root must be an object.")
+	commands = data.get("commands")
+	if not isinstance(commands, list):
+		raise ValueError("The commands setting must be a list.")
+	return data
 
 
 class Window(Gtk.ApplicationWindow):
 	def __init__(self, app):
 		super().__init__(application=app, title="Hukam")
-		self.set_default_size(760, 560)
-		layout = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-		layout.set_margin_top(18)
-		layout.set_margin_bottom(18)
-		layout.set_margin_start(18)
-		layout.set_margin_end(18)
-		self.set_child(layout)
+		self.set_default_size(980, 680)
+		self.commands = []
+		self.config_data = {}
+		self.log_revealed = False
 
-		title = Gtk.Label(label="Hukam")
+		header = Gtk.HeaderBar()
+		header.set_title_widget(Gtk.Label(label="Hukam"))
+		self.logs_toggle = Gtk.ToggleButton(label="Logs")
+		self.logs_toggle.set_tooltip_text("Show or hide recent service logs")
+		self.logs_toggle.connect("toggled", self.toggle_logs)
+		header.pack_end(self.logs_toggle)
+		self.set_titlebar(header)
+
+		root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+		root.set_margin_top(16)
+		root.set_margin_bottom(16)
+		root.set_margin_start(18)
+		root.set_margin_end(18)
+		self.set_child(root)
+
+		brand = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+		title = Gtk.Label(label="Your voice commands")
 		title.add_css_class("title-1")
 		title.set_halign(Gtk.Align.START)
-		layout.append(title)
+		brand.append(title)
 		tagline = Gtk.Label(label="حکم دو، کام لو۔")
 		tagline.set_halign(Gtk.Align.START)
-		layout.append(tagline)
+		tagline.add_css_class("dim-label")
+		brand.append(tagline)
+		root.append(brand)
 
-		status_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+		service_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
 		self.status = Gtk.Label(label="Checking service…")
 		self.status.set_halign(Gtk.Align.START)
 		self.status.set_hexpand(True)
-		status_row.append(self.status)
-		refresh = Gtk.Button(label="Refresh")
-		refresh.connect("clicked", lambda _b: self.refresh_status())
-		status_row.append(refresh)
-		layout.append(status_row)
-
-		controls = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+		service_row.append(self.status)
 		for label, action in (("Start", "start"), ("Stop", "stop"), ("Restart", "restart")):
 			button = Gtk.Button(label=label)
 			button.connect("clicked", self.service_action, action)
-			controls.append(button)
-		layout.append(controls)
+			service_row.append(button)
+		root.append(service_row)
 
-		tabs = Gtk.Notebook()
-		tabs.set_vexpand(True)
-		layout.append(tabs)
+		self.body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+		self.body.set_vexpand(True)
+		root.append(self.body)
 
-		config_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-		self.config_buffer = Gtk.TextBuffer()
-		self.config_view = Gtk.TextView(buffer=self.config_buffer)
-		self.config_view.set_monospace(True)
-		scroll = Gtk.ScrolledWindow()
-		scroll.set_child(self.config_view)
-		scroll.set_vexpand(True)
-		config_page.append(scroll)
-		buttons = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
-		save = Gtk.Button(label="Save configuration")
-		save.connect("clicked", self.save_config)
-		reload_file = Gtk.Button(label="Reload file")
-		reload_file.connect("clicked", lambda _b: self.load_config())
-		buttons.append(save)
-		buttons.append(reload_file)
-		config_page.append(buttons)
-		tabs.append_page(config_page, Gtk.Label(label="Configuration"))
+		main_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+		main_panel.set_hexpand(True)
+		main_panel.set_vexpand(True)
+		self.body.append(main_panel)
 
-		log_page = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+		toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+		section_title = Gtk.Label(label="Commands")
+		section_title.add_css_class("title-2")
+		section_title.set_halign(Gtk.Align.START)
+		section_title.set_hexpand(True)
+		toolbar.append(section_title)
+		add_command = Gtk.Button(label="＋ Add command")
+		add_command.add_css_class("suggested-action")
+		add_command.connect("clicked", self.add_command)
+		toolbar.append(add_command)
+		main_panel.append(toolbar)
+
+		self.command_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+		self.command_scroll = Gtk.ScrolledWindow()
+		self.command_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
+		self.command_scroll.set_child(self.command_list)
+		self.command_scroll.set_vexpand(True)
+		main_panel.append(self.command_scroll)
+
+		options = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+		self.debug_switch = Gtk.Switch()
+		self.debug_switch.set_valign(Gtk.Align.CENTER)
+		options.append(self.debug_switch)
+		debug_label = Gtk.Label(label="Speech recognition debug")
+		debug_label.set_halign(Gtk.Align.START)
+		debug_label.set_hexpand(True)
+		options.append(debug_label)
+		self.save_button = Gtk.Button(label="Save changes")
+		self.save_button.add_css_class("suggested-action")
+		self.save_button.connect("clicked", self.save_config)
+		options.append(self.save_button)
+		main_panel.append(options)
+
+		self.feedback = Gtk.Label(label="Loading configuration…")
+		self.feedback.set_halign(Gtk.Align.START)
+		self.feedback.add_css_class("dim-label")
+		main_panel.append(self.feedback)
+
+		self.log_sidebar = Gtk.Revealer()
+		self.log_sidebar.set_transition_type(Gtk.RevealerTransitionType.SLIDE_LEFT)
+		self.log_sidebar.set_transition_duration(180)
+		self.log_sidebar.set_reveal_child(False)
+		self.log_sidebar.set_size_request(350, -1)
+		self.body.append(self.log_sidebar)
+
+		log_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
+		log_panel.set_size_request(350, -1)
+		log_heading = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+		log_title = Gtk.Label(label="Recent activity")
+		log_title.add_css_class("title-2")
+		log_title.set_halign(Gtk.Align.START)
+		log_title.set_hexpand(True)
+		log_heading.append(log_title)
+		refresh_logs = Gtk.Button(label="Refresh")
+		refresh_logs.connect("clicked", lambda _button: self.refresh_logs())
+		log_heading.append(refresh_logs)
+		log_panel.append(log_heading)
+
 		self.log_buffer = Gtk.TextBuffer()
 		self.log_view = Gtk.TextView(buffer=self.log_buffer)
 		self.log_view.set_editable(False)
 		self.log_view.set_cursor_visible(False)
 		self.log_view.set_monospace(True)
+		self.log_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
 		log_scroll = Gtk.ScrolledWindow()
+		log_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
 		log_scroll.set_child(self.log_view)
 		log_scroll.set_vexpand(True)
-		log_page.append(log_scroll)
-		log_refresh = Gtk.Button(label="Refresh logs")
-		log_refresh.connect("clicked", lambda _b: self.refresh_logs())
-		log_page.append(log_refresh)
-		tabs.append_page(log_page, Gtk.Label(label="Service log"))
+		log_panel.append(log_scroll)
+		self.log_sidebar.set_child(log_panel)
 
 		self.load_config()
 		self.refresh_status()
-		self.refresh_logs()
-		GLib.timeout_add_seconds(4, self.refresh_status)
+		GLib.timeout_add_seconds(3, self.refresh_status)
+		GLib.timeout_add_seconds(2, self.poll_logs)
 
-	def message(self, text, error=False):
-		self.status.set_text(text)
-		self.status.remove_css_class("success")
-		self.status.remove_css_class("error")
-		self.status.add_css_class("error" if error else "success")
+	def set_feedback(self, message, error=False):
+		self.feedback.set_text(message)
+		self.feedback.remove_css_class("error")
+		self.feedback.remove_css_class("success")
+		self.feedback.add_css_class("error" if error else "success")
 
 	def refresh_status(self):
 		try:
-			result = command(["systemctl", "--user", "is-active", "hukam.service"])
+			result = run_command(["systemctl", "--user", "is-active", "hukam.service"])
 			state = result.stdout.strip() or "unknown"
-			self.message("Service: " + state, state != "active")
+			self.status.set_text("●  Service: " + state)
+			self.status.remove_css_class("error")
+			self.status.remove_css_class("success")
+			self.status.add_css_class("success" if state == "active" else "error")
 		except (OSError, subprocess.TimeoutExpired) as error:
-			self.message(str(error), True)
+			self.status.set_text("Service status unavailable: " + str(error))
+			self.status.add_css_class("error")
 		return GLib.SOURCE_CONTINUE
 
 	def service_action(self, _button, action):
 		try:
-			result = command(["systemctl", "--user", action, "hukam.service"])
+			result = run_command(["systemctl", "--user", action, "hukam.service"])
 			if result.returncode:
-				self.message(result.stdout.strip() or "Service action failed.", True)
+				self.set_feedback(result.stdout.strip() or "Service action failed.", True)
 			else:
-				self.message("Hukam: " + action + " requested.")
+				self.set_feedback("Service " + action + " requested.")
 			self.refresh_status()
 			self.refresh_logs()
 		except (OSError, subprocess.TimeoutExpired) as error:
-			self.message(str(error), True)
+			self.set_feedback(str(error), True)
 
-	def load_config(self):
-		try:
-			content = CONFIG.read_text(encoding="utf-8")
-			json.loads(content)
-			self.config_buffer.set_text(content)
-			self.message("Configuration loaded.")
-		except (OSError, json.JSONDecodeError) as error:
-			self.message("Could not load configuration: " + str(error), True)
+	def toggle_logs(self, button):
+		self.log_revealed = button.get_active()
+		self.log_sidebar.set_reveal_child(self.log_revealed)
+		if self.log_revealed:
+			self.refresh_logs()
 
-	def save_config(self, _button):
-		start = self.config_buffer.get_start_iter()
-		end = self.config_buffer.get_end_iter()
-		content = self.config_buffer.get_text(start, end, True)
-		try:
-			data = json.loads(content)
-			if not isinstance(data, dict) or not isinstance(data.get("commands"), list) or not data["commands"]:
-				raise ValueError("Expected a non-empty commands array.")
-			with tempfile.NamedTemporaryFile("w", encoding="utf-8", dir=CONFIG.parent, delete=False) as file:
-				file.write(json.dumps(data, ensure_ascii=False, indent="\t") + "\n")
-				temp_path = Path(file.name)
-			temp_path.replace(CONFIG)
-			self.message("Saved. The listener will reload the configuration automatically.")
-		except (OSError, json.JSONDecodeError, ValueError) as error:
-			self.message("Configuration not saved: " + str(error), True)
+	def poll_logs(self):
+		if self.log_revealed:
+			self.refresh_logs()
+		return GLib.SOURCE_CONTINUE
 
 	def refresh_logs(self):
 		try:
-			result = command(["journalctl", "--user", "-u", "hukam.service", "-n", "120", "--no-pager"])
-			self.log_buffer.set_text(result.stdout.strip() or "No service log entries yet.")
+			result = run_command([
+				"journalctl", "--user", "-u", "hukam.service",
+				"-n", "160", "-r", "--no-pager", "-o", "short-iso"
+			])
+			content = result.stdout.strip() or "No service log entries yet."
+			self.log_buffer.set_text(content)
+			start = self.log_buffer.get_start_iter()
+			self.log_view.scroll_to_iter(start, 0.0, False, 0.0, 0.0)
 		except (OSError, subprocess.TimeoutExpired) as error:
-			self.log_buffer.set_text("Could not read logs: " + str(error))
+			self.log_buffer.set_text("Could not read service logs:\n" + str(error))
+
+	def load_config(self):
+		try:
+			self.config_data = read_config()
+			self.commands = []
+			for entry in self.config_data.get("commands", []):
+				self.commands.append({
+					"command": shlex.join(entry.get("command", [])),
+					"phrases": list(entry.get("phrases", [])),
+					"phrase_rows": []
+				})
+			self.debug_switch.set_active(bool(self.config_data.get("debug", False)))
+			self.render_commands()
+			self.set_feedback("Configuration loaded.")
+		except (OSError, json.JSONDecodeError, ValueError) as error:
+			self.set_feedback("Could not load configuration: " + str(error), True)
+
+	def add_command(self, _button):
+		self.commands.append({"command": "", "phrases": [""], "phrase_rows": []})
+		self.render_commands()
+		self.set_feedback("New command added. Set its command and trigger phrase before saving.")
+
+	def remove_command(self, _button, item):
+		if item in self.commands:
+			self.commands.remove(item)
+			self.render_commands()
+			self.set_feedback("Command removed. Save changes to apply.")
+
+	def add_phrase(self, _button, item):
+		item["phrases"].append("")
+		self.render_commands()
+
+	def remove_phrase(self, _button, item, phrase_row):
+		if phrase_row in item["phrase_rows"]:
+			item["phrase_rows"].remove(phrase_row)
+			self.render_commands()
+
+	def render_commands(self):
+		child = self.command_list.get_first_child()
+		while child is not None:
+			next_child = child.get_next_sibling()
+			self.command_list.remove(child)
+			child = next_child
+
+		if not self.commands:
+			empty = Gtk.Label(label="No commands yet. Add one to get started.")
+			empty.set_margin_top(28)
+			empty.add_css_class("dim-label")
+			self.command_list.append(empty)
+
+		for index, item in enumerate(self.commands, start=1):
+			card = Gtk.Frame()
+			card.add_css_class("card")
+			content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+			content.set_margin_top(12)
+			content.set_margin_bottom(12)
+			content.set_margin_start(12)
+			content.set_margin_end(12)
+			card.set_child(content)
+
+			top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+			name = Gtk.Label(label="Command " + str(index))
+			name.add_css_class("heading")
+			name.set_halign(Gtk.Align.START)
+			name.set_hexpand(True)
+			top.append(name)
+			remove = Gtk.Button(label="Remove")
+			remove.add_css_class("destructive-action")
+			remove.connect("clicked", self.remove_command, item)
+			top.append(remove)
+			content.append(top)
+
+			command_label = Gtk.Label(label="Command to run")
+			command_label.set_halign(Gtk.Align.START)
+			command_label.add_css_class("dim-label")
+			content.append(command_label)
+			command_entry = Gtk.Entry()
+			command_entry.set_placeholder_text("/usr/bin/notify-send Hukam 'Command received'")
+			command_entry.set_text(item["command"])
+			command_entry.set_tooltip_text("Executable and arguments. Quotes are supported; shell syntax is not.")
+			content.append(command_entry)
+			item["command_entry"] = command_entry
+
+			phrase_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+			phrase_label = Gtk.Label(label="Spoken trigger phrases")
+			phrase_label.set_halign(Gtk.Align.START)
+			phrase_label.set_hexpand(True)
+			phrase_header.append(phrase_label)
+			add_phrase = Gtk.Button(label="＋ Add phrase")
+			add_phrase.connect("clicked", self.add_phrase, item)
+			phrase_header.append(add_phrase)
+			content.append(phrase_header)
+
+			item["phrase_rows"] = []
+			for phrase in item["phrases"]:
+				row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+				entry = Gtk.Entry()
+				entry.set_placeholder_text("e.g. open my editor")
+				entry.set_text(phrase)
+				entry.set_hexpand(True)
+				row.append(entry)
+				remove_phrase = Gtk.Button(label="×")
+				remove_phrase.set_tooltip_text("Remove this phrase")
+				remove_phrase.connect("clicked", self.remove_phrase, item, row)
+				row.append(remove_phrase)
+				content.append(row)
+				item["phrase_rows"].append({"widget": row, "entry": entry})
+
+			self.command_list.append(card)
+
+	def collect_config(self):
+		data = dict(self.config_data)
+		commands = []
+		seen_phrases = set()
+		for index, item in enumerate(self.commands, start=1):
+			command_text = item["command_entry"].get_text().strip()
+			try:
+				command = shlex.split(command_text)
+			except ValueError as error:
+				raise ValueError(f"Command {index}: {error}") from error
+			if not command or not all(part.strip() for part in command):
+				raise ValueError(f"Command {index}: enter an executable and any arguments.")
+
+			phrases = []
+			for phrase_row in item["phrase_rows"]:
+				phrase = phrase_row["entry"].get_text().strip()
+				if not phrase:
+					continue
+				normalized = " ".join(phrase.casefold().split())
+				if normalized in seen_phrases:
+					raise ValueError(f"The trigger phrase {phrase!r} is duplicated.")
+				seen_phrases.add(normalized)
+				phrases.append(phrase)
+			if not phrases:
+				raise ValueError(f"Command {index}: add at least one trigger phrase.")
+			commands.append({"phrases": phrases, "command": command})
+
+		if not commands:
+			raise ValueError("Add at least one command before saving.")
+		data["commands"] = commands
+		data["debug"] = self.debug_switch.get_active()
+		return data
+
+	def save_config(self, _button):
+		try:
+			data = self.collect_config()
+			CONFIG.parent.mkdir(parents=True, exist_ok=True)
+			temp_path = None
+			try:
+				with tempfile.NamedTemporaryFile(
+					"w", encoding="utf-8", dir=CONFIG.parent, delete=False
+				) as file:
+					json.dump(data, file, ensure_ascii=False, indent="\t")
+					file.write("\n")
+					temp_path = Path(file.name)
+				temp_path.replace(CONFIG)
+			finally:
+				if temp_path is not None and temp_path.exists():
+					temp_path.unlink()
+			self.config_data = data
+			self.set_feedback("Saved. The running listener will reload these changes automatically.")
+		except (OSError, ValueError) as error:
+			self.set_feedback("Changes not saved: " + str(error), True)
 
 
 class Application(Gtk.Application):
