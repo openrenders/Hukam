@@ -38,6 +38,19 @@ def load_config(path):
 	if device is not None and not isinstance(device, (int, str)):
 		raise ConfigError("'audio.device' must be null, an integer, or a string.")
 
+	recognition = data.get("recognition", {})
+	if not isinstance(recognition, dict):
+		raise ConfigError("'recognition' must be an object.")
+	confidence_threshold = recognition.get("confidence_threshold", 0.65)
+	if (
+		not isinstance(confidence_threshold, (int, float))
+		or isinstance(confidence_threshold, bool)
+		or not 0.0 <= confidence_threshold <= 1.0
+	):
+		raise ConfigError(
+			"'recognition.confidence_threshold' must be a number from 0.0 to 1.0."
+		)
+
 	entries = data.get("commands")
 	if not isinstance(entries, list) or not entries:
 		raise ConfigError("'commands' must be a non-empty list.")
@@ -71,6 +84,7 @@ def load_config(path):
 	return {
 		"debug": debug,
 		"audio": {"sample_rate": sample_rate, "block_size": block_size, "device": device},
+		"recognition": {"confidence_threshold": float(confidence_threshold)},
 		"phrase_map": phrase_map,
 		"duplicates": duplicates
 	}
