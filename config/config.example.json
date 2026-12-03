@@ -7,11 +7,12 @@
 	"commands": [
 		{
 			"phrases": [
-				"hello hukam"
+				"hukam begin voice test",
+				"hukam finish voice test"
 			],
 			"command": [
 				"/usr/bin/echo",
-				"Hukam command received"
+				"Hukam heard the test phrase successfully."
 			]
 		}
 	]
