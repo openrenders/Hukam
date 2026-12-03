@@ -33,6 +33,12 @@ MODEL_SHA256="30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
 mkdir -p "$LOG_DIR" "$ROOT_DIR/model" "$CONFIG_DIR" "$USER_BIN" "$USER_SERVICE_DIR" "$BASH_COMPLETION_DIR"
 touch "$LOG_FILE"
 exec > >(tee >(sed -u -E 's/\x1B\[[0-9;]*[[:alpha:]]//g' >> "$LOG_FILE")) 2>&1
+if [[ -t 1 && ! -v NO_COLOR ]]; then
+	printf '\033[36;1m  H U K A M\033[0m\n'
+else
+	printf 'Hukam\n'
+fi
+printf 'حکم دو، کام لو۔\n'
 
 step() {
 	if [[ -t 1 && ! -v NO_COLOR ]]; then
