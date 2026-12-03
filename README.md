@@ -34,6 +34,7 @@ Two small integration files are created outside the directory:
 
 - `~/.local/bin/hukam` — command-line launcher
 - `~/.config/systemd/user/hukam.service` — user service definition
+- `~/.local/share/bash-completion/completions/hukam` — Bash subcommand completion
 
 No root privileges or system-wide Python packages are required. If `~/.local/bin` is not in your PATH, add it to your shell profile:
 
@@ -57,6 +58,25 @@ hukam config
 hukam doctor
 hukam repair
 ```
+
+### First voice test
+
+The default configuration includes two distinctive test phrases:
+
+- **“Hukam begin voice test”**
+- **“Hukam finish voice test”**
+
+Say either phrase clearly while the service is running. Hukam should recognize the configured phrase and write a harmless confirmation to its service log. Watch the log with:
+
+```bash
+hukam logs
+```
+
+These phrases are included in the constrained recognition grammar. Recognition still depends on microphone quality, pronunciation, and the installed Vosk model.
+
+### Bash completion
+
+The installer installs completion definitions for Hukam subcommands in the standard per-user Bash completion directory. The system `bash-completion` package must be installed for interactive completion to load. Start a new Bash session after installation.
 
 Run the listener in the foreground for troubleshooting:
 
