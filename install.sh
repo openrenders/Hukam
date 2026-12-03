@@ -4,7 +4,7 @@ set -Eeuo pipefail
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)"
 GUI_OVERRIDE="auto"
 if [[ "$#" -gt 1 ]]; then
-	printf 'Usage: bash install.sh [--with-gui|--without-gui]\\n' >&2
+	printf 'Usage: bash install.sh [--with-gui|--without-gui]\n' >&2
 	exit 2
 fi
 if [[ "$#" -eq 1 ]]; then
@@ -35,11 +35,19 @@ touch "$LOG_FILE"
 exec > >(tee >(sed -u -E 's/\x1B\[[0-9;]*[[:alpha:]]//g' >> "$LOG_FILE")) 2>&1
 
 step() {
-	printf '\n==> %s\n' "$1"
+	if [[ -t 1 && ! -v NO_COLOR ]]; then
+		printf '\033[34;1m\n◆ %s\033[0m\n' "$1"
+	else
+		printf '\n==> %s\n' "$1"
+	fi
 }
 
 fail() {
-	printf '\nERROR: %s\n' "$1" >&2
+	if [[ -t 2 && ! -v NO_COLOR ]]; then
+		printf '\033[31;1m\nERROR:\033[0m %s\n' "$1" >&2
+	else
+		printf '\nERROR: %s\n' "$1" >&2
+	fi
 	printf 'Fix the issue and rerun: bash "%s/install.sh"\n' "$ROOT_DIR" >&2
 	printf 'Installer log: %s\n' "$LOG_FILE" >&2
 	exit 1
@@ -212,18 +220,18 @@ if [[ -z "$GUI_CHOICE" ]]; then
 	else
 		GUI_CHOICE="disabled"
 		if [[ "$GUI_AVAILABLE" != true ]]; then
-			printf 'GTK4 bindings not detected; continuing with the CLI-only installation.\\n'
-			printf 'On Debian/Ubuntu, install python3-gi and gir1.2-gtk-4.0 to enable the GUI.\\n'
+			printf 'GTK4 bindings not detected; continuing with the CLI-only installation.\n'
+			printf 'On Debian/Ubuntu, install python3-gi and gir1.2-gtk-4.0 to enable the GUI.\n'
 		fi
 	fi
 fi
 if [[ "$GUI_CHOICE" == "enabled" && "$GUI_AVAILABLE" != true ]]; then
 	fail "GUI requested but GTK4 bindings are unavailable for /usr/bin/python3. Install python3-gi and gir1.2-gtk-4.0, then rerun with --with-gui."
 fi
-printf 'gui=%s\\n' "$GUI_CHOICE" > "$GUI_STATE"
+printf 'gui=%s\n' "$GUI_CHOICE" > "$GUI_STATE"
 GUI_LAUNCHER="$USER_BIN/hukam-gui"
 DATA_HOME="$HOME/.local/share"
-if [[ -n "$XDG_DATA_HOME" ]]; then DATA_HOME="$XDG_DATA_HOME"; fi
+if [[ -v XDG_DATA_HOME ]]; then DATA_HOME="$XDG_DATA_HOME"; fi
 DESKTOP_FILE="$DATA_HOME/applications/hukam.desktop"
 ICON_FILE="$DATA_HOME/icons/hicolor/scalable/apps/hukam.svg"
 if [[ "$GUI_CHOICE" == "enabled" ]]; then
@@ -248,8 +256,8 @@ Terminal=false
 Categories=Utility;Accessibility;
 StartupNotify=true
 EOF
-	printf 'Installed optional GTK control panel, application launcher, and icon.\\n'
+	printf 'Installed optional GTK control panel, application launcher, and icon.\n'
 else
 	rm -f "$GUI_LAUNCHER" "$DESKTOP_FILE" "$ICON_FILE"
-	printf 'GUI not selected; core service remains fully functional.\\n'
+	printf 'GUI not selected; core service remains fully functional.\n'
 fi
