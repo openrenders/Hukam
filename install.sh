@@ -266,7 +266,9 @@ Categories=Utility;Accessibility;
 StartupNotify=true
 EOF
 	printf 'Installed optional GTK control panel, application launcher, and icon.\n'
-else
+elif [[ "$GUI_CHOICE" == "disabled" ]]; then
 	rm -f "$GUI_LAUNCHER" "$DESKTOP_FILE" "$ICON_FILE"
-	printf 'GUI not selected; core service remains fully functional.\n'
+	printf 'GUI not selected; core service remains fully functional.\\n'
+else
+	printf 'Keeping the existing GUI integration until GTK4 is available again.\\n'
 fi
