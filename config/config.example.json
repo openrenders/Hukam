@@ -1,4 +1,5 @@
 {
+	"debug": false,
 	"audio": {
 		"sample_rate": 16000,
 		"block_size": 8000,
