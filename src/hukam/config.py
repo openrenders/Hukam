@@ -21,15 +21,19 @@ def load_config(path):
 	if not isinstance(data, dict):
 		raise ConfigError("The configuration root must be an object.")
 
+	debug = data.get("debug", False)
+	if not isinstance(debug, bool):
+		raise ConfigError("'debug' must be true or false.")
+
 	audio = data.get("audio", {})
 	if not isinstance(audio, dict):
 		raise ConfigError("'audio' must be an object.")
 	sample_rate = audio.get("sample_rate", 16000)
 	block_size = audio.get("block_size", 8000)
 	device = audio.get("device")
-	if not isinstance(sample_rate, int) or sample_rate <= 0:
+	if not isinstance(sample_rate, int) or isinstance(sample_rate, bool) or sample_rate <= 0:
 		raise ConfigError("'audio.sample_rate' must be a positive integer.")
-	if not isinstance(block_size, int) or block_size <= 0:
+	if not isinstance(block_size, int) or isinstance(block_size, bool) or block_size <= 0:
 		raise ConfigError("'audio.block_size' must be a positive integer.")
 	if device is not None and not isinstance(device, (int, str)):
 		raise ConfigError("'audio.device' must be null, an integer, or a string.")
@@ -65,6 +69,7 @@ def load_config(path):
 	if not phrase_map:
 		raise ConfigError("No usable voice phrases were found.")
 	return {
+		"debug": debug,
 		"audio": {"sample_rate": sample_rate, "block_size": block_size, "device": device},
 		"phrase_map": phrase_map,
 		"duplicates": duplicates
