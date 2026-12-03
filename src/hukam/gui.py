@@ -270,6 +270,9 @@ class Window(Gtk.ApplicationWindow):
 		self.sync_editor()
 		if phrase_row in item["phrase_rows"]:
 			item["phrase_rows"].remove(phrase_row)
+			item["phrases"] = [
+				row["entry"].get_text() for row in item["phrase_rows"]
+			]
 			self.render_commands()
 
 	def render_commands(self):
