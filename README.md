@@ -2,8 +2,8 @@
 
 **Hukam** (حکم) is a lightweight, local-first voice command daemon for Linux.
 
-> حکم دو، کام ہو۔
-> Give the command, get the job done.
+> حکم دو، کام لو۔
+> Hukam do, kaam lo.
 
 Hukam continuously listens for configured phrases using offline Vosk speech recognition and runs their associated commands. Normal command recognition uses a constrained grammar containing only configured phrases. Commands are argument arrays and are never interpreted by a shell.
 
@@ -42,7 +42,24 @@ Two small integration files are created outside the directory:
 - `~/.config/systemd/user/hukam.service` — user service definition
 - `~/.local/share/bash-completion/completions/hukam` — Bash subcommand completion
 
-No root privileges or system-wide Python packages are required. If `~/.local/bin` is not in your PATH, add this to your shell profile:
+No root privileges or system-wide Python packages are required for the core service.
+
+### Optional graphical control panel
+
+The installer can also install a small native GTK4 control panel. It controls the existing systemd user service and never starts a second microphone listener.
+
+If GTK4 Python bindings are detected, the installer asks whether to install the GUI on a first interactive install. Your choice is remembered in `.install-state` for later runs. Override the choice at any time:
+
+```bash
+bash install.sh --with-gui
+bash install.sh --without-gui
+```
+
+The GUI requires GTK4 introspection bindings for the system Python. On Debian/Ubuntu, these are provided by `python3-gi` and `gir1.2-gtk-4.0`. The installer does not install system packages or invoke sudo. Without GTK4, the CLI and voice service still work normally.
+
+When enabled, the GUI adds a `hukam-gui` launcher, an application-menu entry, and the Hukam SVG icon. It provides service controls, a JSON configuration editor, and recent service logs. Configuration edits are saved atomically and automatically reloaded by the listener.
+
+ If `~/.local/bin` is not in your PATH, add this to your shell profile:
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
