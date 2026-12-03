@@ -64,7 +64,7 @@ class HukamListener:
 		try:
 			loaded = load_config(self.config_path)
 			new_recognizer = self.make_recognizer(
-				loaded["phrase_map"], loaded["audio"]["sample_rate"]
+				loaded["phrase_map"], self.audio["sample_rate"]
 			)
 		except (ConfigError, OSError, ValueError) as error:
 			self.signature = signature
@@ -80,7 +80,6 @@ class HukamListener:
 		with self.recognizer_lock:
 			self.recognizer = new_recognizer
 		self.phrase_map = loaded["phrase_map"]
-		self.audio = loaded["audio"]
 		self.signature = signature
 		self.report_duplicates(loaded["duplicates"])
 		print(f"Configuration reloaded: {len(self.phrase_map)} phrases.", flush=True)
