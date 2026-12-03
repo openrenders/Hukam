@@ -66,10 +66,13 @@ fi
 "$VENV_DIR/bin/python" -c 'import sounddevice, vosk' || fail "Python dependencies failed their import check. See the pip error above."
 
 step "Checking the Vosk model"
+if [[ -d "$MODEL_DIR" ]] && [[ ! -d "$MODEL_DIR/am" || ! -d "$MODEL_DIR/conf" ]]; then
+	mv "$MODEL_DIR" "$MODEL_DIR.incomplete.$(date +%Y%m%d%H%M%S)"
+	printf 'An incomplete model directory was preserved with an .incomplete suffix.\n'
+fi
 if [[ ! -d "$MODEL_DIR" ]]; then
 	if [[ ! -s "$MODEL_ARCHIVE" ]]; then
-		rm -f "$MODEL_ARCHIVE.part"
-		curl --fail --location --retry 5 --retry-delay 2 --connect-timeout 20 "$MODEL_URL" -o "$MODEL_ARCHIVE.part" || fail "Vosk model download failed. Check your internet connection and rerun the installer."
+		curl --fail --location --continue-at - --retry 5 --retry-delay 2 --connect-timeout 20 "$MODEL_URL" -o "$MODEL_ARCHIVE.part" || fail "Vosk model download failed. Check your internet connection and rerun the installer."
 		mv "$MODEL_ARCHIVE.part" "$MODEL_ARCHIVE"
 	fi
 
