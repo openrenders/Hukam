@@ -11,7 +11,7 @@ if [[ "$#" -eq 1 ]]; then
 	case "$1" in
 		--with-gui) GUI_OVERRIDE="enabled" ;;
 		--without-gui) GUI_OVERRIDE="disabled" ;;
-		--help|-h) printf 'Usage: bash install.sh [--with-gui|--without-gui]\\n'; exit 0 ;;
+		--help|-h) printf 'Usage: bash install.sh [--with-gui|--without-gui]\n'; exit 0 ;;
 		*) printf 'Unknown option: %s\\n' "$1" >&2; exit 2 ;;
 	esac
 fi
@@ -214,7 +214,7 @@ elif [[ -f "$GUI_STATE" ]]; then
 fi
 if [[ -z "$GUI_CHOICE" ]]; then
 	if [[ "$GUI_AVAILABLE" == true && -t 0 ]]; then
-		printf 'GTK4 support detected. The GUI is optional and uses the existing service.\\n'
+		printf 'GTK4 support detected. The GUI is optional and uses the existing service.\n'
 		read -r -p "Install the graphical control panel? [y/N] " answer
 		case "$answer" in [yY]|[yY][eE][sS]) GUI_CHOICE="enabled" ;; *) GUI_CHOICE="disabled" ;; esac
 	else
@@ -231,7 +231,7 @@ fi
 printf 'gui=%s\n' "$GUI_CHOICE" > "$GUI_STATE"
 GUI_LAUNCHER="$USER_BIN/hukam-gui"
 DATA_HOME="$HOME/.local/share"
-if [[ -v XDG_DATA_HOME ]]; then DATA_HOME="$XDG_DATA_HOME"; fi
+if [[ -v XDG_DATA_HOME && -n "$XDG_DATA_HOME" ]]; then DATA_HOME="$XDG_DATA_HOME"; fi
 DESKTOP_FILE="$DATA_HOME/applications/hukam.desktop"
 ICON_FILE="$DATA_HOME/icons/hicolor/scalable/apps/hukam.svg"
 if [[ "$GUI_CHOICE" == "enabled" ]]; then
