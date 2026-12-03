@@ -2,43 +2,127 @@
 
 **Hukam** (حکم) is a lightweight, local-first voice command daemon for Linux.
 
-It listens for configured spoken phrases using offline speech recognition and runs the corresponding commands on your system.
-
 > حکم دو، کام ہو۔
 > Give the command, get it done.
 
+Hukam continuously listens for configured phrases using offline Vosk speech recognition and runs their associated commands. Recognition uses a constrained grammar containing only configured phrases. Commands are argument arrays and are never interpreted by a shell.
+
 ## Status
 
-Hukam is under active development. The initial goal is a simple, dependable user-level service with editable JSON configuration.
+Early implementation. The initial target is Linux with systemd user services, Python 3.10–3.13, and a working PortAudio-compatible microphone input. Python 3.14 is not yet supported by this release's dependency declaration.
 
-## Planned capabilities
+## Install
 
-- Offline speech recognition powered by [Vosk](https://alphacephei.com/vosk/).
-- Exact phrase matching using a constrained recognition grammar.
-- Multiple phrases mapped to the same command.
-- Commands configured as argument arrays; no shell interpretation.
-- Automatic configuration reloads while running.
-- Invalid configuration does not replace the last known-good configuration.
-- User-level systemd service.
+Clone the repository and run:
 
-Features will be documented here as they are implemented and tested.
+```bash
+git clone https://github.com/openrenders/Hukam.git
+cd Hukam
+bash install.sh
+```
 
-## Development
+The installer is designed to be safely rerun after interruption. It checks each step, reuses completed work, verifies the model archive with SHA-256 before extraction, and never overwrites an existing `config/config.json`.
 
-The initial implementation targets Linux with Python, Vosk, and PortAudio-compatible audio input.
+Everything belonging to the application stays inside the cloned directory:
 
-Installation instructions will be added once the installer and supported model download are ready.
+- `.venv/` — isolated Python environment
+- `model/` — downloaded Vosk model
+- `config/config.json` — your personal configuration
+- `logs/install.log` — installer output
+
+Two small integration files are created outside the directory:
+
+- `~/.local/bin/hukam` — command-line launcher
+- `~/.config/systemd/user/hukam.service` — user service definition
+
+No root privileges or system-wide Python packages are required. If `~/.local/bin` is not in your PATH, add it to your shell profile:
+
+```bash
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+After cloning, the installer can be run again at any time to repair or resume installation. Existing config and a valid model are preserved.
+
+## Commands
+
+```bash
+hukam status
+hukam start
+hukam stop
+hukam restart
+hukam enable
+hukam disable
+hukam logs
+hukam config
+hukam doctor
+hukam repair
+```
+
+Run the listener in the foreground for troubleshooting:
+
+```bash
+hukam run
+```
 
 ## Configuration
 
-A configuration example will be provided in the repository as the implementation takes shape.
+Edit `config/config.json`. The installer copies `config/config.example.json` only if the personal config does not already exist.
 
-Commands are executed with the permissions of the user running Hukam. Only configure commands you trust.
+```json
+{
+	"audio": {
+		"sample_rate": 16000,
+		"block_size": 8000,
+		"device": null
+	},
+	"commands": [
+		{
+			"phrases": ["hello hukam", "hey hukam"],
+			"command": ["/usr/bin/notify-send", "Hukam", "Command received"]
+		}
+	]
+}
+```
+
+- Multiple phrases can map to the same command.
+- Each command is an argument array; shell expansion, pipes, and redirects are not implied.
+- Phrase changes reload automatically while the listener is running.
+- Invalid edits do not replace the last known-good configuration.
+- Duplicate phrases are ignored after their first occurrence and reported when that config revision is loaded.
+- Audio-device settings take effect after restarting the service.
+
+**Security:** configured commands run with your user account's permissions. Only configure commands you trust.
+
+## Repair and recovery
+
+If installation is interrupted, rerun:
+
+```bash
+bash install.sh
+```
+
+If you move the cloned directory, run the installer again from its new location. It refreshes the command launcher and service paths.
+
+For diagnostics:
+
+```bash
+hukam doctor
+systemctl --user status hukam.service
+journalctl --user -u hukam.service -n 80 --no-pager
+```
+
+## Uninstall
+
+Run `bash uninstall.sh`. It removes the command launcher and user service, then asks whether to delete the cloned directory too. Keeping the directory preserves your configuration and model.
 
 ## Privacy
 
-Speech recognition is performed locally. Hukam is designed not to send microphone audio to a remote speech-recognition service.
+Speech recognition runs locally using Vosk. Hukam does not send microphone audio to a remote recognition service. Configured commands may have their own network behavior.
+
+## Model attribution
+
+The default model is Vosk `vosk-model-small-en-us-0.15`, created by Alpha Cephei and distributed under Apache-2.0 terms. See the [Vosk model catalogue](https://alphacephei.com/vosk/models).
 
 ## License
 
-A project license has not yet been selected. Until one is added, no license to reuse or redistribute this project's code is granted.
+A license for Hukam's own source code has not yet been selected. Until one is added, no license to reuse or redistribute this project's code is granted.
