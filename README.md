@@ -57,7 +57,7 @@ bash install.sh --without-gui
 
 The GUI requires GTK4 introspection bindings for the system Python. On Debian/Ubuntu, these are provided by `python3-gi` and `gir1.2-gtk-4.0`. The installer does not install system packages or invoke sudo. Without GTK4, the CLI and voice service still work normally.
 
-When enabled, the GUI adds a `hukam-gui` launcher, an application-menu entry, and the Hukam SVG icon. It provides service controls, a JSON configuration editor, and recent service logs. Configuration edits are saved atomically and automatically reloaded by the listener.
+When enabled, the GUI adds a `hukam-gui` launcher, an application-menu entry, and the Hukam SVG icon. Its visual command manager lets you add and remove commands and their trigger phrases, including multiple phrases for one command. It also has a toggleable right-hand log sidebar that refreshes automatically with newest entries at the top. Service controls and the speech-debug setting are available in the main window. Changes are saved atomically and automatically reloaded by the listener; the raw JSON is not exposed in the GUI.
 
 If `~/.local/bin` is not in your PATH, add this to your shell profile:
 
