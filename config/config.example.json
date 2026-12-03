@@ -5,6 +5,9 @@
 		"block_size": 8000,
 		"device": null
 	},
+	"recognition": {
+		"confidence_threshold": 0.65
+	},
 	"commands": [
 		{
 			"phrases": [
