@@ -3,9 +3,9 @@
 **Hukam** (حکم) is a lightweight, local-first voice command daemon for Linux.
 
 > حکم دو، کام ہو۔
-> Give the command, get it done.
+> Give the command, get the job done.
 
-Hukam continuously listens for configured phrases using offline Vosk speech recognition and runs their associated commands. Recognition uses a constrained grammar containing only configured phrases. Commands are argument arrays and are never interpreted by a shell.
+Hukam continuously listens for configured phrases using offline Vosk speech recognition and runs their associated commands. Normal command recognition uses a constrained grammar containing only configured phrases. Commands are argument arrays and are never interpreted by a shell.
 
 ## Status
 
@@ -74,6 +74,37 @@ hukam logs
 
 These phrases are included in the constrained recognition grammar. Recognition still depends on microphone quality, pronunciation, and the installed Vosk model.
 
+### Speech recognition debug mode
+
+If Hukam has trouble recognizing how you say its name, enable the top-level `debug` option in `config/config.json`:
+
+```json
+{
+	"debug": true,
+	"audio": {
+		"sample_rate": 16000,
+		"block_size": 8000,
+		"device": null
+	},
+	"commands": [
+		{
+			"phrases": ["hello hukam", "hello hookum"],
+			"command": ["/usr/bin/notify-send", "Hukam", "Command received"]
+		}
+	]
+}
+```
+
+Save the file and wait about a second for the automatic configuration reload. No service restart is needed. Then watch:
+
+```bash
+hukam logs
+```
+
+With debug enabled, Hukam runs a second Vosk recognizer using the model's broader vocabulary and logs changing partial transcripts as `DEBUG partial:` plus completed utterances as `DEBUG heard:`. This lets you see what the model thinks it heard even when the words do not match any configured command phrase.
+
+**Important:** debug transcripts are for diagnosis only. They do not run commands and do not change the configured command grammar. Add the spellings/wording that appear in `DEBUG heard:` to the relevant command's `phrases` list if you want Hukam to recognize them as commands. Set `"debug": false` when finished; the setting also reloads automatically. Debug mode uses extra CPU because it runs a second recognizer.
+
 ### Bash completion
 
 The installer installs completion definitions for Hukam subcommands in the standard per-user Bash completion directory. The system `bash-completion` package must be installed for interactive completion to load. Start a new Bash session after installation.
@@ -88,30 +119,22 @@ hukam run
 
 Edit `config/config.json`. The installer copies `config/config.example.json` only if the personal config does not already exist.
 
-```json
-{
-	"audio": {
-		"sample_rate": 16000,
-		"block_size": 8000,
-		"device": null
-	},
-	"commands": [
-		{
-			"phrases": ["hello hukam", "hey hukam"],
-			"command": ["/usr/bin/notify-send", "Hukam", "Command received"]
-		}
-	]
-}
-```
+- `debug` — optional boolean; defaults to `false`. When enabled, logs unrestricted partial and final speech transcripts.
+- `audio.sample_rate` — microphone sample rate (default `16000`).
+- `audio.block_size` — audio callback block size (default `8000`).
+- `audio.device` — input device name/index, or `null` for the system default.
+- `commands` — phrase lists and their command argument arrays.
+
+Other behavior:
 
 - Multiple phrases can map to the same command.
 - Each command is an argument array; shell expansion, pipes, and redirects are not implied.
-- Phrase changes reload automatically while the listener is running.
+- Phrase and debug changes reload automatically while the listener is running.
 - Invalid edits do not replace the last known-good configuration.
 - Duplicate phrases are ignored after their first occurrence and reported when that config revision is loaded.
 - Audio-device settings take effect after restarting the service.
 
-**Security:** configured commands run with your user account's permissions. Only configure commands you trust.
+**Security:** configured commands run with your user account's permissions. Only configure commands you trust. Debug logs contain recognized speech, so disable debug when you have finished testing.
 
 ## Repair and recovery
 
@@ -137,7 +160,7 @@ Run `bash uninstall.sh`. It removes the command launcher and user service, then 
 
 ## Privacy
 
-Speech recognition runs locally using Vosk. Hukam does not send microphone audio to a remote recognition service. Configured commands may have their own network behavior.
+Speech recognition runs locally using Vosk. Hukam does not send microphone audio to a remote recognition service. Configured commands may have their own network behavior. When debug mode is enabled, recognized speech is written to the local systemd journal.
 
 ## Model attribution
 
@@ -145,4 +168,4 @@ The default model is Vosk `vosk-model-small-en-us-0.15`, created by Alpha Cephei
 
 ## License
 
-A license for Hukam's own source code has not yet been selected. Until one is added, no license to reuse or redistribute this project's code is granted.
+A license for Hukam's own source code has not yet been selected. Until one is added, no license to reuse or redistribute the project's code is granted.
