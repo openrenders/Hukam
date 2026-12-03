@@ -8,12 +8,12 @@
 	"commands": [
 		{
 			"phrases": [
-				"hukam begin voice test",
-				"hukam finish voice test"
+				"start typing",
+				"stop typing"
 			],
 			"command": [
 				"/usr/bin/echo",
-				"Hukam heard the test phrase successfully."
+				"Hukam recognized the voice test phrase."
 			]
 		}
 	]
