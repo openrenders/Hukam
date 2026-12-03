@@ -9,7 +9,7 @@ DESKTOP_FILE="$DATA_HOME/applications/hukam.desktop"
 ICON_FILE="$DATA_HOME/icons/hicolor/scalable/apps/hukam.svg"
 SERVICE_FILE="$HOME/.config/systemd/user/hukam.service"
 
-printf 'This removes Hukam command-line and systemd integration.\n'
+printf 'This removes Hukam command-line, optional GUI, and systemd integration.\n'
 printf 'Installation directory: %s\n' "$ROOT_DIR"
 read -r -p "Also delete the cloned directory, including config and model? [y/N] " answer
 
