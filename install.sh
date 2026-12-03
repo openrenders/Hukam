@@ -165,11 +165,11 @@ if [[ ":$PATH:" != *":$USER_BIN:"* ]]; then
 fi
 if systemctl --user is-active --quiet hukam.service; then
 	printf '\nHukam service is running. Try: hukam status\n'
-	if grep -Fq '"hukam begin voice test"' "$CONFIG_DIR/config.json" && grep -Fq '"hukam finish voice test"' "$CONFIG_DIR/config.json"; then
-		printf '\nQuick voice test (say either phrase clearly):\n'
-		printf '  "Hukam begin voice test"\n'
-		printf '  "Hukam finish voice test"\n'
-		printf 'Both phrases should produce a harmless confirmation in the service log.\n'
+	if grep -Fq '"start typing"' "$CONFIG_DIR/config.json" && grep -Fq '"stop typing"' "$CONFIG_DIR/config.json"; then
+		printf '\nQuick voice test (say either generic English phrase):\n'
+		printf '  "Start typing"\n'
+		printf '  "Stop typing"\n'
+		printf 'Either phrase should produce a harmless confirmation in the service log.\n'
 		printf 'Watch the result with: hukam logs\n'
 	else
 		printf '\nYour existing config was preserved. It does not currently contain the built-in demo phrases.\n'
