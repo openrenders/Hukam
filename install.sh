@@ -10,13 +10,14 @@ MODEL_ARCHIVE="$ROOT_DIR/model/.vosk-model-small-en-us-0.15.zip"
 TEMP_MODEL="$ROOT_DIR/model/.model-extract"
 CONFIG_DIR="$ROOT_DIR/config"
 USER_BIN="$HOME/.local/bin"
+BASH_COMPLETION_DIR="$HOME/.local/share/bash-completion/completions"
 USER_SERVICE_DIR="$HOME/.config/systemd/user"
 LAUNCHER="$USER_BIN/hukam"
 SERVICE_FILE="$USER_SERVICE_DIR/hukam.service"
 MODEL_URL="https://huggingface.co/rhasspy/vosk-models/resolve/e7ac2109d134b5f2404ba95389b2fb51916d4cab/en/vosk-model-small-en-us-0.15.zip"
 MODEL_SHA256="30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
 
-mkdir -p "$LOG_DIR" "$ROOT_DIR/model" "$CONFIG_DIR" "$USER_BIN" "$USER_SERVICE_DIR"
+mkdir -p "$LOG_DIR" "$ROOT_DIR/model" "$CONFIG_DIR" "$USER_BIN" "$USER_SERVICE_DIR" "$BASH_COMPLETION_DIR"
 touch "$LOG_FILE"
 exec > >(tee -a "$LOG_FILE") 2>&1
 
@@ -111,6 +112,21 @@ exec "\$ROOT_DIR/.venv/bin/python" -m hukam.cli "\$@"
 EOF
 chmod 755 "$LAUNCHER"
 
+step "Installing Bash completion"
+cat > "$BASH_COMPLETION_DIR/hukam" <<'COMPLETION'
+_hukam_completion() {
+	local current_word commands
+	COMPREPLY=()
+	current_word="${COMP_WORDS[COMP_CWORD]}"
+	commands="start stop restart enable disable status logs run config repair doctor --version --help"
+	if [[ "$COMP_CWORD" -eq 1 ]]; then
+		COMPREPLY=( $(compgen -W "$commands" -- "$current_word") )
+	fi
+}
+complete -F _hukam_completion hukam
+COMPLETION
+printf 'Installed Bash completion: %s/hukam\n' "$BASH_COMPLETION_DIR"
+
 step "Installing the user systemd service"
 cat > "$SERVICE_FILE" <<EOF
 [Unit]
@@ -149,6 +165,13 @@ if [[ ":$PATH:" != *":$USER_BIN:"* ]]; then
 fi
 if systemctl --user is-active --quiet hukam.service; then
 	printf '\nHukam service is running. Try: hukam status\n'
+	printf '\nQuick voice test (say either phrase clearly):\n'
+	printf '  "Hukam begin voice test"\n'
+	printf '  "Hukam finish voice test"\n'
+	printf 'Both phrases should produce a harmless confirmation in the service log.\n'
+	printf 'Watch the result with: hukam logs\n'
+	printf '\nBash completion is installed for new interactive Bash sessions.\n'
+	printf 'If completion is unavailable, install the bash-completion package and start a new shell.\n'
 else
 	printf '\nThe files are installed, but the service did not start. Diagnose with:\n'
 	printf '  systemctl --user status hukam.service\n'
