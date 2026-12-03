@@ -7,6 +7,12 @@
 
 Hukam continuously listens for configured phrases using offline Vosk speech recognition and runs their associated commands. Normal command recognition uses a constrained grammar containing only configured phrases. Commands are argument arrays and are never interpreted by a shell.
 
+## Design goals
+
+Hukam is designed to run on modest and low-power computers. It uses Vosk's small English model by default rather than requiring a larger, more resource-intensive speech model. The trade-off is that recognition is vocabulary- and pronunciation-sensitive: uncommon names and words may be missing from the model entirely.
+
+Hukam's name is the application name, not a required spoken wake word. The default examples use ordinary English phrases that are more likely to exist in the small model's vocabulary. Users should choose short, distinct phrases and test them with debug mode before relying on them.
+
 ## Status
 
 Early implementation. The initial target is Linux with systemd user services, Python 3.10–3.13, and a working PortAudio-compatible microphone input. Python 3.14 is not yet supported by this release's dependency declaration.
@@ -36,7 +42,7 @@ Two small integration files are created outside the directory:
 - `~/.config/systemd/user/hukam.service` — user service definition
 - `~/.local/share/bash-completion/completions/hukam` — Bash subcommand completion
 
-No root privileges or system-wide Python packages are required. If `~/.local/bin` is not in your PATH, add it to your shell profile:
+No root privileges or system-wide Python packages are required. If `~/.local/bin` is not in your PATH, add this to your shell profile:
 
 ```bash
 export PATH="$HOME/.local/bin:$PATH"
@@ -61,22 +67,22 @@ hukam repair
 
 ### First voice test
 
-The default configuration includes two distinctive test phrases:
+The default configuration includes two generic English test phrases:
 
-- **“Hukam begin voice test”**
-- **“Hukam finish voice test”**
+- **“Start typing”**
+- **“Stop typing”**
 
-Say either phrase clearly while the service is running. Hukam should recognize the configured phrase and write a harmless confirmation to its service log. Watch the log with:
+These are mapped to a harmless log message; they do not type or control anything. Say either phrase while the service is running and check:
 
 ```bash
 hukam logs
 ```
 
-These phrases are included in the constrained recognition grammar. Recognition still depends on microphone quality, pronunciation, and the installed Vosk model.
+The small English model is not guaranteed to recognize every voice, accent, microphone, or phrase. These are starting examples, not universal wake words. Choose phrases that are distinct from ordinary conversation and verify what your microphone/model combination recognizes.
 
 ### Speech recognition debug mode
 
-If Hukam has trouble recognizing how you say its name, enable the top-level `debug` option in `config/config.json`:
+To inspect what the model hears, enable the top-level `debug` option in `config/config.json`:
 
 ```json
 {
@@ -88,7 +94,7 @@ If Hukam has trouble recognizing how you say its name, enable the top-level `deb
 	},
 	"commands": [
 		{
-			"phrases": ["hello hukam", "hello hookum"],
+			"phrases": ["hello computer", "computer start"],
 			"command": ["/usr/bin/notify-send", "Hukam", "Command received"]
 		}
 	]
@@ -101,9 +107,9 @@ Save the file and wait about a second for the automatic configuration reload. No
 hukam logs
 ```
 
-With debug enabled, Hukam runs a second Vosk recognizer using the model's broader vocabulary and logs changing partial transcripts as `DEBUG partial:` plus completed utterances as `DEBUG heard:`. This lets you see what the model thinks it heard even when the words do not match any configured command phrase.
+With debug enabled, Hukam runs a second Vosk recognizer using the model's broader vocabulary and logs changing partial transcripts as `DEBUG partial:` plus completed utterances as `DEBUG heard:`. Use this to test candidate phrases before adding them to your command configuration.
 
-**Important:** debug transcripts are for diagnosis only. They do not run commands and do not change the configured command grammar. Add the spellings/wording that appear in `DEBUG heard:` to the relevant command's `phrases` list if you want Hukam to recognize them as commands. Set `"debug": false` when finished; the setting also reloads automatically. Debug mode uses extra CPU because it runs a second recognizer.
+**Important:** debug transcripts are for diagnosis only. They do not run commands and do not change the configured command grammar. If the model consistently recognizes a phrase differently, you can either use the recognized wording or try another phrase. Set `"debug": false` when finished; the setting reloads automatically. Debug mode uses extra CPU because it runs a second recognizer.
 
 ### Bash completion
 
