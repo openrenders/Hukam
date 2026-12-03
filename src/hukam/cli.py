@@ -63,7 +63,7 @@ def main():
 				subprocess.Popen(["xdg-open", str(path)])
 			return 0
 		if args.action == "repair":
-			return subprocess.run([str(root / "install.sh"), "--repair"]).returncode
+			return subprocess.run(["bash", str(root / "install.sh"), "--repair"]).returncode
 		if args.action == "doctor":
 			checks = {
 				"Python environment": root / ".venv" / "bin" / "python",
@@ -91,7 +91,7 @@ def main():
 			file=sys.stderr
 		)
 		return error.returncode or 1
-	except (RuntimeError, OSError) as error:
+	except (RuntimeError, OSError, ValueError) as error:
 		print(f"ERROR: {error}", file=sys.stderr)
 		return 1
 
