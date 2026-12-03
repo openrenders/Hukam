@@ -1,0 +1,11 @@
+#!/usr/bin/env bash
+set -euo pipefail
+script_path="$(readlink -f -- "${BASH_SOURCE[0]}")"
+root_dir="$(cd -- "$(dirname -- "$script_path")/.." && pwd -P)"
+python="$root_dir/.venv/bin/python"
+if [[ ! -x "$python" ]]; then
+	printf 'Hukam is not installed correctly. Run %s/install.sh to repair it.\n' "$root_dir" >&2
+	exit 1
+fi
+export PYTHONPATH="$root_dir/src${PYTHONPATH:+:$PYTHONPATH}"
+exec "$python" -m hukam.cli "$@"
