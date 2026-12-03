@@ -1,0 +1,14 @@
+[Unit]
+Description=Hukam local voice command listener
+After=default.target
+
+[Service]
+Type=simple
+WorkingDirectory=%h/Applications/Hukam
+ExecStart=%h/.local/bin/hukam run
+Restart=on-failure
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=default.target
