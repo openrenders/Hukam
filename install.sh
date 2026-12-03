@@ -147,12 +147,8 @@ EOF
 systemctl --user daemon-reload
 systemctl --user enable hukam.service
 
-step "Starting Hukam"
-if [[ "${1:-}" == "--repair" ]]; then
-	systemctl --user restart hukam.service || true
-else
-	systemctl --user start hukam.service || true
-fi
+step "Restarting Hukam with the installed version"
+systemctl --user restart hukam.service || fail "Installation completed, but Hukam could not restart. Check the service log, fix the issue, then run 'hukam repair'."
 
 step "Installation summary"
 printf 'Hukam files: %s\n' "$ROOT_DIR"
@@ -164,7 +160,7 @@ if [[ ":$PATH:" != *":$USER_BIN:"* ]]; then
 	printf 'export PATH="$USER_BIN:$PATH"\n'
 fi
 if systemctl --user is-active --quiet hukam.service; then
-	printf '\nHukam service is running. Try: hukam status\n'
+	printf '\nHukam service is running with the installed version. Try: hukam status\n'
 	if grep -Fq '"start typing"' "$CONFIG_DIR/config.json" && grep -Fq '"stop typing"' "$CONFIG_DIR/config.json"; then
 		printf '\nQuick voice test (say either generic English phrase):\n'
 		printf '  "Start typing"\n'
@@ -178,8 +174,5 @@ if systemctl --user is-active --quiet hukam.service; then
 	printf '\nBash completion is installed for new interactive Bash sessions.\n'
 	printf 'If completion is unavailable, install the bash-completion package and start a new shell.\n'
 else
-	printf '\nThe files are installed, but the service did not start. Diagnose with:\n'
-	printf '  systemctl --user status hukam.service\n'
-	printf '  journalctl --user -u hukam.service -n 80 --no-pager\n'
-	printf 'After fixing the issue, run: hukam repair\n'
+	fail "The service did not remain active after restarting. Diagnose with: systemctl --user status hukam.service"
 fi
