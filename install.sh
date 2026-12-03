@@ -165,11 +165,16 @@ if [[ ":$PATH:" != *":$USER_BIN:"* ]]; then
 fi
 if systemctl --user is-active --quiet hukam.service; then
 	printf '\nHukam service is running. Try: hukam status\n'
-	printf '\nQuick voice test (say either phrase clearly):\n'
-	printf '  "Hukam begin voice test"\n'
-	printf '  "Hukam finish voice test"\n'
-	printf 'Both phrases should produce a harmless confirmation in the service log.\n'
-	printf 'Watch the result with: hukam logs\n'
+	if grep -Fq '"hukam begin voice test"' "$CONFIG_DIR/config.json" && grep -Fq '"hukam finish voice test"' "$CONFIG_DIR/config.json"; then
+		printf '\nQuick voice test (say either phrase clearly):\n'
+		printf '  "Hukam begin voice test"\n'
+		printf '  "Hukam finish voice test"\n'
+		printf 'Both phrases should produce a harmless confirmation in the service log.\n'
+		printf 'Watch the result with: hukam logs\n'
+	else
+		printf '\nYour existing config was preserved. It does not currently contain the built-in demo phrases.\n'
+		printf 'To try the demo, copy the test phrase entry from config/config.example.json into config/config.json, then wait for the automatic reload.\n'
+	fi
 	printf '\nBash completion is installed for new interactive Bash sessions.\n'
 	printf 'If completion is unavailable, install the bash-completion package and start a new shell.\n'
 else
