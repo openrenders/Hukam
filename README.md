@@ -36,7 +36,7 @@ Everything belonging to the application stays inside the cloned directory:
 - `config/config.json` — your personal configuration
 - `logs/install.log` — installer output
 
-Two small integration files are created outside the directory:
+The following per-user integration files are created outside the directory:
 
 - `~/.local/bin/hukam` — command-line launcher
 - `~/.config/systemd/user/hukam.service` — user service definition
