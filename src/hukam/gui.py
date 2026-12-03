@@ -41,7 +41,7 @@ def read_config():
 class Window(Gtk.ApplicationWindow):
 	def __init__(self, app):
 		super().__init__(application=app, title="Hukam")
-		self.set_default_size(980, 680)
+		self.set_default_size(900, 620)
 		self.commands = []
 		self.config_data = {}
 		self.log_revealed = False
@@ -54,14 +54,14 @@ class Window(Gtk.ApplicationWindow):
 		header.pack_end(self.logs_toggle)
 		self.set_titlebar(header)
 
-		root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
-		root.set_margin_top(16)
-		root.set_margin_bottom(16)
-		root.set_margin_start(18)
-		root.set_margin_end(18)
+		root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+		root.set_margin_top(10)
+		root.set_margin_bottom(10)
+		root.set_margin_start(12)
+		root.set_margin_end(12)
 		self.set_child(root)
 
-		brand = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2)
+		brand = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
 		title = Gtk.Label(label="Your voice commands")
 		title.add_css_class("title-1")
 		title.set_halign(Gtk.Align.START)
@@ -72,7 +72,7 @@ class Window(Gtk.ApplicationWindow):
 		brand.append(tagline)
 		root.append(brand)
 
-		service_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+		service_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
 		self.status = Gtk.Label(label="Checking service…")
 		self.status.set_halign(Gtk.Align.START)
 		self.status.set_hexpand(True)
@@ -83,16 +83,16 @@ class Window(Gtk.ApplicationWindow):
 			service_row.append(button)
 		root.append(service_row)
 
-		self.body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=12)
+		self.body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
 		self.body.set_vexpand(True)
 		root.append(self.body)
 
-		main_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
+		main_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
 		main_panel.set_hexpand(True)
 		main_panel.set_vexpand(True)
 		self.body.append(main_panel)
 
-		toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+		toolbar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
 		section_title = Gtk.Label(label="Commands")
 		section_title.add_css_class("title-2")
 		section_title.set_halign(Gtk.Align.START)
@@ -104,7 +104,7 @@ class Window(Gtk.ApplicationWindow):
 		toolbar.append(add_command)
 		main_panel.append(toolbar)
 
-		self.command_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12)
+		self.command_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
 		self.command_scroll = Gtk.ScrolledWindow()
 		self.command_scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
 		self.command_scroll.set_child(self.command_list)
@@ -115,11 +115,25 @@ class Window(Gtk.ApplicationWindow):
 		self.debug_switch = Gtk.Switch()
 		self.debug_switch.set_valign(Gtk.Align.CENTER)
 		options.append(self.debug_switch)
-		debug_label = Gtk.Label(label="Speech recognition debug")
+		debug_label = Gtk.Label(label="Debug")
 		debug_label.set_halign(Gtk.Align.START)
 		debug_label.set_hexpand(True)
+		debug_label.set_tooltip_text("Log unrestricted partial and final transcripts")
 		options.append(debug_label)
-		self.save_button = Gtk.Button(label="Save changes")
+		threshold_label = Gtk.Label(label="Min. word confidence")
+		threshold_label.set_tooltip_text(
+			"Every recognized word must meet this confidence score before a command runs."
+		)
+		options.append(threshold_label)
+		self.confidence_spin = Gtk.SpinButton.new_with_range(0.0, 1.0, 0.05)
+		self.confidence_spin.set_digits(2)
+		self.confidence_spin.set_numeric(True)
+		self.confidence_spin.set_value(0.65)
+		self.confidence_spin.set_tooltip_text(
+			"Reject a command if any recognized word scores below this value."
+		)
+		options.append(self.confidence_spin)
+		self.save_button = Gtk.Button(label="Save")
 		self.save_button.add_css_class("suggested-action")
 		self.save_button.connect("clicked", self.save_config)
 		options.append(self.save_button)
@@ -134,12 +148,12 @@ class Window(Gtk.ApplicationWindow):
 		self.log_sidebar.set_transition_type(Gtk.RevealerTransitionType.SLIDE_LEFT)
 		self.log_sidebar.set_transition_duration(180)
 		self.log_sidebar.set_reveal_child(False)
-		self.log_sidebar.set_size_request(350, -1)
+		self.log_sidebar.set_size_request(320, -1)
 		self.body.append(self.log_sidebar)
 
-		log_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8)
-		log_panel.set_size_request(350, -1)
-		log_heading = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+		log_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+		log_panel.set_size_request(320, -1)
+		log_heading = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
 		log_title = Gtk.Label(label="Recent activity")
 		log_title.add_css_class("title-2")
 		log_title.set_halign(Gtk.Align.START)
@@ -234,6 +248,10 @@ class Window(Gtk.ApplicationWindow):
 					"phrase_rows": []
 				})
 			self.debug_switch.set_active(bool(self.config_data.get("debug", False)))
+			recognition = self.config_data.get("recognition", {})
+			self.confidence_spin.set_value(
+				float(recognition.get("confidence_threshold", 0.65))
+			)
 			self.render_commands()
 			self.set_feedback("Configuration loaded.")
 		except (OSError, json.JSONDecodeError, ValueError) as error:
@@ -284,21 +302,21 @@ class Window(Gtk.ApplicationWindow):
 
 		if not self.commands:
 			empty = Gtk.Label(label="No commands yet. Add one to get started.")
-			empty.set_margin_top(28)
+			empty.set_margin_top(16)
 			empty.add_css_class("dim-label")
 			self.command_list.append(empty)
 
 		for index, item in enumerate(self.commands, start=1):
 			card = Gtk.Frame()
 			card.add_css_class("card")
-			content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10)
-			content.set_margin_top(12)
-			content.set_margin_bottom(12)
-			content.set_margin_start(12)
-			content.set_margin_end(12)
+			content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+			content.set_margin_top(8)
+			content.set_margin_bottom(8)
+			content.set_margin_start(8)
+			content.set_margin_end(8)
 			card.set_child(content)
 
-			top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+			top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
 			name = Gtk.Label(label="Command " + str(index))
 			name.add_css_class("heading")
 			name.set_halign(Gtk.Align.START)
@@ -321,7 +339,7 @@ class Window(Gtk.ApplicationWindow):
 			content.append(command_entry)
 			item["command_entry"] = command_entry
 
-			phrase_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+			phrase_header = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
 			phrase_label = Gtk.Label(label="Spoken trigger phrases")
 			phrase_label.set_halign(Gtk.Align.START)
 			phrase_label.set_hexpand(True)
@@ -333,7 +351,7 @@ class Window(Gtk.ApplicationWindow):
 
 			item["phrase_rows"] = []
 			for phrase in item["phrases"]:
-				row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+				row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
 				entry = Gtk.Entry()
 				entry.set_placeholder_text("e.g. open my editor")
 				entry.set_text(phrase)
@@ -382,6 +400,9 @@ class Window(Gtk.ApplicationWindow):
 			raise ValueError("Add at least one command before saving.")
 		data["commands"] = commands
 		data["debug"] = self.debug_switch.get_active()
+		data["recognition"] = {
+			"confidence_threshold": self.confidence_spin.get_value()
+		}
 		return data
 
 	def save_config(self, _button):
