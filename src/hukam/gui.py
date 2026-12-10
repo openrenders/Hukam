@@ -101,7 +101,7 @@ class HukamWindow(Gtk.ApplicationWindow):
 	def reply(self, request_id, result):
 		payload = json.dumps(result, ensure_ascii=False)
 		script = "window.hukam_response(" + json.dumps(request_id) + ", " + payload + ");"
-		self.webview.evaluate_javascript(script, -1, None, None, None, None)
+		self.webview.evaluate_javascript(script, -1, None, None, None, None, None)
 
 	def handle_message(self, _manager, message):
 		try:
