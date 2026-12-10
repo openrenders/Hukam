@@ -290,7 +290,7 @@ step "Optional graphical control panel"
 status info "Checking GTK4 availability and saved GUI preference..."
 GUI_PYTHON="/usr/bin/python3"
 GUI_AVAILABLE=false
-if [[ -x "$GUI_PYTHON" ]] && "$GUI_PYTHON" -c 'import gi; gi.require_version("Gtk", "4.0"); from gi.repository import Gtk' >/dev/null 2>&1; then
+if [[ -x "$GUI_PYTHON" ]] && "$GUI_PYTHON" -c 'import gi; gi.require_version("Gtk", "4.0"); gi.require_version("WebKit", "6.0"); from gi.repository import Gtk, WebKit' >/dev/null 2>&1; then
 	GUI_AVAILABLE=true
 fi
 GUI_STATE="$ROOT_DIR/.install-state"
@@ -303,20 +303,20 @@ elif [[ -f "$GUI_STATE" ]]; then
 fi
 if [[ -z "$GUI_CHOICE" ]]; then
 	if [[ "$GUI_AVAILABLE" == true && -t 0 ]]; then
-		printf 'GTK4 support detected. The GUI is optional and uses the existing service.\n'
+		printf 'GTK4 and WebKitGTK 6.0 support detected. The GUI is optional and uses the existing service.\n'
 		read -r -p "Install the graphical control panel? [y/N] " answer
 		case "$answer" in [yY]|[yY][eE][sS]) GUI_CHOICE="enabled" ;; *) GUI_CHOICE="disabled" ;; esac
 	else
 		GUI_CHOICE="disabled"
 		if [[ "$GUI_AVAILABLE" != true ]]; then
-			printf 'GTK4 bindings not detected; continuing with the CLI-only installation.\n'
-			printf 'On Debian/Ubuntu, install python3-gi and gir1.2-gtk-4.0 to enable the GUI.\n'
+			printf 'GTK4/WebKitGTK 6.0 bindings not detected; continuing with the CLI-only installation.\n'
+			printf 'On Debian/Ubuntu, install python3-gi, gir1.2-gtk-4.0, and gir1.2-webkit-6.0 to enable the GUI.\n'
 		fi
 	fi
 fi
 if [[ "$GUI_CHOICE" == "enabled" && "$GUI_AVAILABLE" != true ]]; then
 	if [[ "$GUI_OVERRIDE" == "enabled" ]]; then
-		fail "GUI requested but GTK4 bindings are unavailable for /usr/bin/python3. Install python3-gi and gir1.2-gtk-4.0, then rerun with --with-gui."
+		fail "GUI requested but GTK4/WebKitGTK 6.0 bindings are unavailable for /usr/bin/python3. Install python3-gi, gir1.2-gtk-4.0, and gir1.2-webkit-6.0, then rerun with --with-gui."
 	fi
 	printf "The saved GUI preference is enabled, but GTK4 is unavailable right now. Skipping GUI setup; the core service is unaffected.\\n"
 fi
@@ -348,7 +348,7 @@ Terminal=false
 Categories=Utility;Accessibility;
 StartupNotify=true
 EOF
-	status ok "GTK control panel and desktop launcher installed."
+	status ok "WebKitGTK control panel and desktop launcher installed."
 elif [[ "$GUI_CHOICE" == "disabled" ]]; then
 	rm -f "$GUI_LAUNCHER" "$DESKTOP_FILE" "$ICON_FILE"
 	status skip "GUI not selected; the core service is fully functional."
