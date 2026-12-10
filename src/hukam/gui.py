@@ -530,8 +530,7 @@ class Window(Gtk.ApplicationWindow):
 					"Start or restart the service to create service messages. "
 				"Enable Debug and save to include speech-recognition transcripts."
 				)
-			has_selection, _start, _end = self.log_buffer.get_selection_bounds()
-			if has_selection:
+			if self.log_buffer.get_has_selection():
 				return
 			current = self.log_buffer.get_text(
 				self.log_buffer.get_start_iter(),
@@ -543,8 +542,10 @@ class Window(Gtk.ApplicationWindow):
 			self.log_buffer.set_text(content)
 			end = self.log_buffer.get_end_iter()
 			self.log_view.scroll_to_iter(end, 0.0, False, 0.0, 0.0)
-		except (OSError, subprocess.TimeoutExpired) as error:
-			self.log_buffer.set_text("Could not read service logs:\n" + str(error))
+		except Exception as error:
+			self.log_buffer.set_text(
+				"Log refresh failed (" + type(error).__name__ + "):\n" + str(error)
+			)
 
 	def load_config(self):
 		try:
