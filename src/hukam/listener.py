@@ -1,4 +1,4 @@
-"""Vosk microphone listener with exact-match command verification."""
+"""Local voice-command listener with selectable recognition backends."""
 
 import json
 import math
@@ -49,12 +49,18 @@ class HukamListener:
 		self.debug_messages = queue.SimpleQueue()
 		self.recognizer_lock = threading.Lock()
 		self.recognizer = None
+		self.sherpa = None
+		self.backend = "vosk"
 		self.debug_enabled = False
 		self.last_debug_partial = ""
 		self.model = None
 		self.phrase_map = {}
 		self.audio = {}
-		self.recognition = {"confidence_threshold": 0.65}
+		self.recognition = {
+			"backend": "vosk",
+			"confidence_threshold": 0.65,
+			"sherpa_threshold": 0.25
+		}
 		self.signature = None
 		self.last_check = 0.0
 
@@ -65,12 +71,18 @@ class HukamListener:
 		except OSError:
 			return None
 
-	def make_recognizer(self, sample_rate):
+	def make_vosk_recognizer(self, sample_rate):
 		# Do not constrain the decoder to command phrases: a grammar can force
 		# unrelated speech into one of its allowed commands.
 		recognizer = KaldiRecognizer(self.model, sample_rate)
 		recognizer.SetWords(True)
 		return recognizer
+
+	def make_sherpa_recognizer(self, sample_rate, phrases, threshold):
+		from hukam.sherpa_backend import SherpaKeywordRecognizer
+		return SherpaKeywordRecognizer(
+			self.root, sample_rate, phrases, threshold
+		)
 
 	def report_duplicates(self, duplicates):
 		for phrase in duplicates:
@@ -81,14 +93,22 @@ class HukamListener:
 		self.phrase_map = loaded["phrase_map"]
 		self.audio = loaded["audio"]
 		self.recognition = loaded["recognition"]
+		self.backend = self.recognition["backend"]
 		self.debug_enabled = loaded["debug"]
 		self.signature = self.file_signature()
 		self.report_duplicates(loaded["duplicates"])
-		self.recognizer = self.make_recognizer(self.audio["sample_rate"])
+		if self.backend == "sherpa":
+			self.sherpa = self.make_sherpa_recognizer(
+				self.audio["sample_rate"],
+				self.phrase_map,
+				self.recognition["sherpa_threshold"]
+			)
+		else:
+			self.recognizer = self.make_vosk_recognizer(self.audio["sample_rate"])
 		if self.debug_enabled:
 			print(
-				"DEBUG: unrestricted speech recognition is enabled. "
-				"Use 'hukam logs' to view partial and final transcripts.",
+				f"DEBUG: {self.backend} recognition is enabled. "
+				"Use 'hukam logs' to view recognition events.",
 				flush=True
 			)
 
@@ -103,8 +123,28 @@ class HukamListener:
 
 		try:
 			loaded = load_config(self.config_path)
-			new_recognizer = self.make_recognizer(self.audio["sample_rate"])
-		except (ConfigError, OSError, ValueError) as error:
+			requested_backend = loaded["recognition"]["backend"]
+			backend_changed = requested_backend != self.backend
+			if backend_changed:
+				print(
+					"NOTE: recognition backend changed; restart Hukam to apply it.",
+					flush=True
+				)
+				loaded["recognition"]["backend"] = self.backend
+
+			new_recognizer = None
+			new_sherpa = None
+			if self.backend == "sherpa":
+				new_sherpa = self.make_sherpa_recognizer(
+					self.audio["sample_rate"],
+					loaded["phrase_map"],
+					loaded["recognition"]["sherpa_threshold"]
+				)
+			else:
+				new_recognizer = self.make_vosk_recognizer(
+					self.audio["sample_rate"]
+				)
+		except (ConfigError, OSError, RuntimeError, ValueError) as error:
 			self.signature = signature
 			print(
 				f"WARNING: configuration reload failed; retaining the previous "
@@ -118,6 +158,7 @@ class HukamListener:
 		debug_changed = loaded["debug"] != self.debug_enabled
 		with self.recognizer_lock:
 			self.recognizer = new_recognizer
+			self.sherpa = new_sherpa
 			self.last_debug_partial = ""
 		self.phrase_map = loaded["phrase_map"]
 		self.audio = loaded["audio"]
@@ -128,7 +169,7 @@ class HukamListener:
 		print(f"Configuration reloaded: {len(self.phrase_map)} phrases.", flush=True)
 		if debug_changed:
 			state = "enabled" if self.debug_enabled else "disabled"
-			print(f"DEBUG: unrestricted speech recognition {state}.", flush=True)
+			print(f"DEBUG: recognition logging {state}.", flush=True)
 		if audio_changed:
 			print(
 				"NOTE: audio-device settings changed; restart Hukam to apply them.",
@@ -140,6 +181,15 @@ class HukamListener:
 			print(f"Audio warning: {status}", flush=True)
 		audio_data = bytes(indata)
 		with self.recognizer_lock:
+			if self.backend == "sherpa":
+				if self.sherpa is None:
+					return
+				for phrase in self.sherpa.accept(audio_data, self.audio["sample_rate"]):
+					self.recognized.put((phrase, None))
+					if self.debug_enabled:
+						self.debug_messages.put(("heard", phrase, None))
+				return
+
 			if self.recognizer is None:
 				return
 			if self.recognizer.AcceptWaveform(audio_data):
@@ -164,42 +214,64 @@ class HukamListener:
 		if command is None:
 			return
 
-		threshold = self.recognition["confidence_threshold"]
-		if confidence is None or confidence < threshold:
-			value = "unavailable" if confidence is None else f"{confidence:.2f}"
-			print(
-				f"REJECTED: {phrase!r} (minimum word confidence {value}; "
-				f"required {threshold:.2f})",
-				flush=True
-			)
-			return
+		if self.backend == "vosk":
+			threshold = self.recognition["confidence_threshold"]
+			if confidence is None or confidence < threshold:
+				value = "unavailable" if confidence is None else f"{confidence:.2f}"
+				print(
+					f"REJECTED: {phrase!r} (minimum word confidence {value}; "
+					f"required {threshold:.2f})",
+					flush=True
+				)
+				return
+			detail = f"confidence: {confidence:.2f}"
+		else:
+			detail = "Sherpa keyword match"
 
-		print(f"COMMAND: {phrase} (confidence: {confidence:.2f})", flush=True)
+		print(f"COMMAND: {phrase} ({detail})", flush=True)
 		try:
 			subprocess.Popen(command, close_fds=True)
 		except OSError as error:
 			print(f"ERROR: could not execute {command[0]!r}: {error}", flush=True)
 
 	def run(self):
-		if not self.model_path.is_dir():
-			raise RuntimeError(
-				f"Vosk model is missing: {self.model_path}. Run ./install.sh to repair."
-			)
-		print("Loading Vosk model...", flush=True)
-		self.model = Model(str(self.model_path))
+		loaded = load_config(self.config_path)
+		backend = loaded["recognition"]["backend"]
+		if backend == "vosk":
+			if not self.model_path.is_dir():
+				raise RuntimeError(
+					f"Vosk model is missing: {self.model_path}. Run ./install.sh to repair."
+				)
+			print("Loading Vosk model...", flush=True)
+			self.model = Model(str(self.model_path))
+		else:
+			if loaded["audio"]["sample_rate"] != 16000:
+				raise RuntimeError(
+					"Sherpa keyword spotting requires audio.sample_rate to be 16000."
+				)
+			try:
+				import sherpa_onnx  # noqa: F401
+			except ImportError as error:
+				raise RuntimeError(
+					"Sherpa-ONNX is not installed. Open the Hukam GUI and use "
+					"the Download button next to the recognition backend."
+				) from error
+
 		self.load_initial_config()
 		settings = self.audio
+		block_size = settings["block_size"]
+		if self.backend == "sherpa":
+			block_size = min(block_size, int(settings["sample_rate"] * 0.1))
 		print(
-			f"Loaded {len(self.phrase_map)} phrases. Listening with unrestricted "
-			f"recognition (minimum word confidence "
-			f"{self.recognition['confidence_threshold']:.2f})...",
+			f"Loaded {len(self.phrase_map)} phrases. Listening with {self.backend} "
+			"recognition...",
 			flush=True
 		)
 
 		try:
 			with sd.RawInputStream(
 				samplerate=settings["sample_rate"],
-				blocksize=settings["block_size"],
+				blocksize=block_size,
 				dtype="int16",
 				channels=1,
 				device=settings["device"],
