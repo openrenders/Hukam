@@ -227,7 +227,7 @@ class Window(Gtk.ApplicationWindow):
 			return False
 		try:
 			result = subprocess.run(
-				[str(python), "-c", "import pathlib, numpy, sherpa_onnx, sys; assert pathlib.Path(sys.executable).with_name('sherpa-onnx-cli').is_file()"],
+				[str(python), "-c", "import pathlib, numpy, click, sherpa_onnx, sys; assert pathlib.Path(sys.executable).with_name('sherpa-onnx-cli').is_file()"],
 				stdout=subprocess.DEVNULL,
 				stderr=subprocess.DEVNULL,
 				check=False,
