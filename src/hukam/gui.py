@@ -103,8 +103,9 @@ class Window(Gtk.ApplicationWindow):
 			windowhandle {
 				padding: 0;
 			}
-			textview.log-view text selection {
-				background-color: #3584e4;
+			textview.view text selection,
+			textview.view:focus text selection {
+				background-color: #1f6feb;
 				color: #ffffff;
 			}
 			"""
@@ -515,7 +516,7 @@ class Window(Gtk.ApplicationWindow):
 		try:
 			result = run_command([
 				"journalctl", "--user", "-u", "hukam.service",
-				"-n", "200", "--no-pager", "-o", "short-iso"
+				"-n", "200", "--reverse", "--no-pager", "-o", "cat"
 			])
 			if result.returncode:
 				content = (
@@ -540,8 +541,9 @@ class Window(Gtk.ApplicationWindow):
 			if current == content:
 				return
 			self.log_buffer.set_text(content)
-			end = self.log_buffer.get_end_iter()
-			self.log_view.scroll_to_iter(end, 0.0, False, 0.0, 0.0)
+			start = self.log_buffer.get_start_iter()
+			self.log_buffer.place_cursor(start)
+			self.log_view.scroll_to_iter(start, 0.0, False, 0.0, 0.0)
 		except Exception as error:
 			self.log_buffer.set_text(
 				"Log refresh failed (" + type(error).__name__ + "):\n" + str(error)
