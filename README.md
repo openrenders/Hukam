@@ -46,18 +46,18 @@ No root privileges or system-wide Python packages are required for the core serv
 
 ### Optional graphical control panel
 
-The installer can also install a small native GTK4 control panel. It controls the existing systemd user service and never starts a second microphone listener.
+The installer can also install a native GTK4 control panel whose interface is rendered by an embedded WebKitGTK 6.0 view. GTK owns the window and application lifecycle; HTML, CSS, and JavaScript render the interface. It controls the existing systemd user service and never starts a second microphone listener.
 
-If GTK4 Python bindings are detected, the installer asks whether to install the GUI on a first interactive install. Your choice is remembered in `.install-state` for later runs. Override the choice at any time:
+If GTK4 and WebKitGTK 6.0 Python bindings are detected, the installer asks whether to install the GUI on a first interactive install. Your choice is remembered in `.install-state` for later runs. Override the choice at any time:
 
 ```bash
 bash install.sh --with-gui
 bash install.sh --without-gui
 ```
 
-The GUI requires GTK4 introspection bindings for the system Python. On Debian/Ubuntu, these are provided by `python3-gi` and `gir1.2-gtk-4.0`. The installer does not install system packages or invoke sudo. Without GTK4, the CLI and voice service still work normally.
+The GUI requires GTK4 and WebKitGTK 6.0 introspection bindings for the system Python. On Debian/Ubuntu, install `python3-gi`, `gir1.2-gtk-4.0`, and `gir1.2-webkit-6.0`. The installer does not install system packages or invoke sudo. Without these GUI dependencies, the CLI and voice service still work normally.
 
-When enabled, the GUI adds a `hukam-gui` launcher, an application-menu entry, and the Hukam SVG icon. Its compact command manager lets you add and remove commands and their trigger phrases, including multiple phrases for one command. It also has a toggleable right-hand log sidebar that refreshes automatically with newest entries at the top. Service controls, speech-debug logging, and recognition settings are available in the main window. Choose Vosk or Sherpa-ONNX from the recognition dropdown. If Sherpa is not installed, a Download button installs its optional Python runtime and English model inside Hukam's virtual environment. Downloading does not switch the active backend; select Sherpa and Save when it is ready. Saving a backend change automatically restarts the service. The Vosk confidence setting is disabled for Sherpa, which has its own keyword trigger-threshold setting. Changes are saved atomically; the raw JSON is not exposed in the GUI.
+When enabled, the GUI adds a `hukam-gui` launcher, an application-menu entry, and the Hukam SVG icon. Its WebView interface uses ordinary HTML, CSS, and JavaScript, so its layout and styling can be customized without rebuilding GTK widgets. The command manager lets you add and remove commands and trigger phrases, including multiple phrases for one command. Its log panel refreshes automatically with newest entries at the top. Service controls, speech-debug logging, and recognition settings are available in the main window. Choose Vosk or Sherpa-ONNX from the recognition dropdown. If Sherpa is not installed, a Download button installs its optional Python runtime and English model inside Hukam's virtual environment. Downloading does not switch the active backend; select Sherpa and Save when it is ready. Saving a backend change automatically restarts the service. The Vosk confidence setting is disabled for Sherpa, which has its own keyword trigger-threshold setting. Changes are saved atomically; the raw JSON is not exposed in the GUI.
 
 If `~/.local/bin` is not in your PATH, add this to your shell profile:
 
