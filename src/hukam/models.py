@@ -130,7 +130,7 @@ def verify_phrase_preparation(root):
 	with tempfile.TemporaryDirectory(prefix="hukam-sherpa-check-") as temp_dir:
 		raw_path = Path(temp_dir) / "verify.txt"
 		output_path = Path(temp_dir) / "verify.tokens"
-		raw_path.write_text("HELLO HUKAM @HUKAM_VERIFY\\n", encoding="utf-8")
+		raw_path.write_text("HELLO HUKAM @HUKAM_VERIFY\n", encoding="utf-8")
 		try:
 			subprocess.run(
 				[
@@ -185,7 +185,7 @@ def main():
 			if not model_is_installed(root):
 				raise RuntimeError("The Sherpa model is not installed.")
 			verify_phrase_preparation(root)
-	except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
+	except (OSError, RuntimeError, subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
 		print(f"ERROR: {error}", file=sys.stderr)
 		return 1
 	return 0
