@@ -7,8 +7,11 @@ from pathlib import Path
 import numpy as np
 import sherpa_onnx
 
-from hukam.models import MODEL_NAME, model_is_installed, model_path
-from hukam.listener import normalize_phrase
+from hukam.models import model_is_installed, model_path
+
+
+def normalize_phrase(text):
+	return " ".join(text.casefold().split())
 
 
 def build_keyword_file(root, phrases):
