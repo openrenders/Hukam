@@ -353,7 +353,8 @@ elif [[ "$GUI_CHOICE" == "disabled" ]]; then
 	rm -f "$GUI_LAUNCHER" "$DESKTOP_FILE" "$ICON_FILE"
 	status skip "GUI not selected; the core service is fully functional."
 else
-	status warn "Keeping the existing GUI integration until GTK4 is available again."
+	rm -f "$GUI_LAUNCHER" "$DESKTOP_FILE" "$ICON_FILE"
+	status warn "GUI dependencies are unavailable. Install GTK4 and WebKitGTK 6.0, then rerun with --with-gui."
 fi
 
 
