@@ -104,15 +104,45 @@ function render_commands() {
 	});
 }
 
+function split_command(input) {
+	const args = [];
+	let value = "";
+	let quote = null;
+	let escaped = false;
+	let started = false;
+	for (const character of input) {
+		if (escaped) {
+			value += character;
+			escaped = false;
+			started = true;
+		} else if (character === "\\" && quote !== "'") {
+			escaped = true;
+			started = true;
+		} else if (quote) {
+			if (character === quote) quote = null;
+			else value += character;
+		} else if (character === "'" || character === '"') {
+			quote = character;
+			started = true;
+		} else if (/\s/u.test(character)) {
+			if (started) args.push(value);
+			value = "";
+			started = false;
+		} else {
+			value += character;
+			started = true;
+		}
+	}
+	if (escaped) value += "\\";
+	if (quote) throw new Error("Unclosed quote in command.");
+	if (started) args.push(value);
+	return args;
+}
+
 function sync_commands() {
 	[...by_id("commands").querySelectorAll(".command-card")].forEach((card, index) => {
 		const item = state.config.commands[index];
-		const text = card.querySelector(".command-input").value.trim();
-		item.command = text.match(/(?:[^\s"']+|"[^"]*"|'(?:[^']|'\\'')*')+/gu)?.map((part) => {
-			if (part.startsWith("'") && part.endsWith("'")) return part.slice(1, -1).replaceAll("'\\''", "'");
-			if (part.startsWith('"') && part.endsWith('"')) return part.slice(1, -1);
-			return part;
-		}) || [];
+		item.command = split_command(card.querySelector(".command-input").value.trim());
 		item.phrases = [...card.querySelectorAll(".phrase-row input")].map((input) => input.value.trim()).filter(Boolean);
 	});
 }
