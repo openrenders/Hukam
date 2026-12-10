@@ -83,6 +83,7 @@ class Window(Gtk.ApplicationWindow):
 		self.config_data = {}
 		self.log_revealed = bool(self.window_state.get("logs_visible", False))
 		self.connect("close-request", self.persist_window_state)
+		self.connect("notify::width", self.update_compact_controls)
 
 		provider = Gtk.CssProvider()
 		provider.load_from_data(
@@ -138,33 +139,37 @@ class Window(Gtk.ApplicationWindow):
 		self.backend_status.add_css_class("caption")
 		header.pack_start(self.backend_status)
 
+		self.set_titlebar(header)
+
+		self.service_buttons = {}
+		self.service_button_labels = {}
 		for label, action, icon_name in (
 			("Start", "start", "media-playback-start-symbolic"),
 			("Stop", "stop", "media-playback-stop-symbolic"),
 			("Restart", "restart", "view-refresh-symbolic")
 		):
 			button = Gtk.Button()
-			button.set_icon_name(icon_name)
+			button_content = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+			icon = Gtk.Image.new_from_icon_name(icon_name)
+			button_content.append(icon)
+			button_label = Gtk.Label(label=label)
+			button_content.append(button_label)
+			button.set_child(button_content)
 			button.set_tooltip_text(label + " Hukam service")
 			button.connect("clicked", self.service_action, action)
-			header.pack_end(button)
-
-		self.logs_toggle = Gtk.ToggleButton(label="Logs")
-		self.logs_toggle.set_tooltip_text("Show or hide recent service logs")
-		self.logs_toggle.connect("toggled", self.toggle_logs)
-		header.pack_end(self.logs_toggle)
-		self.set_titlebar(header)
+			self.service_buttons[action] = button
+			self.service_button_labels[action] = button_label
 
 		root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
-		root.set_margin_top(8)
-		root.set_margin_bottom(8)
-		root.set_margin_start(10)
-		root.set_margin_end(10)
+		root.set_margin_top(4)
+		root.set_margin_bottom(4)
+		root.set_margin_start(6)
+		root.set_margin_end(6)
 		self.set_child(root)
 
 		brand = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
 		title = Gtk.Label(label="Your voice commands")
-		title.add_css_class("title-1")
+		title.add_css_class("title-3")
 		title.set_halign(Gtk.Align.START)
 		brand.append(title)
 		tagline = Gtk.Label(label="حکم دو، کام لو۔")
@@ -173,11 +178,13 @@ class Window(Gtk.ApplicationWindow):
 		brand.append(tagline)
 		root.append(brand)
 
-		service_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+		service_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=4)
 		self.status = Gtk.Label(label="Checking service…")
 		self.status.set_halign(Gtk.Align.START)
 		self.status.set_hexpand(True)
 		service_row.append(self.status)
+		for action in ("start", "stop", "restart"):
+			service_row.append(self.service_buttons[action])
 		root.append(service_row)
 
 		self.body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
@@ -199,6 +206,10 @@ class Window(Gtk.ApplicationWindow):
 		add_command.add_css_class("suggested-action")
 		add_command.connect("clicked", self.add_command)
 		toolbar.append(add_command)
+		self.logs_toggle = Gtk.ToggleButton(label="Logs")
+		self.logs_toggle.set_tooltip_text("Show or hide recent service logs")
+		self.logs_toggle.connect("toggled", self.toggle_logs)
+		toolbar.append(self.logs_toggle)
 		main_panel.append(toolbar)
 
 		self.command_list = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
@@ -289,10 +300,18 @@ class Window(Gtk.ApplicationWindow):
 		self.logs_toggle.set_active(self.log_revealed)
 		self.log_sidebar.set_reveal_child(self.log_revealed)
 
+		self.update_compact_controls()
 		self.load_config()
 		self.refresh_status()
 		GLib.timeout_add_seconds(3, self.refresh_status)
 		GLib.timeout_add_seconds(2, self.poll_logs)
+
+	def update_compact_controls(self, *_args):
+		width = self.get_width()
+		show_labels = width <= 0 or width >= 900
+		for label in self.service_button_labels.values():
+			label.set_visible(show_labels)
+		return GLib.SOURCE_CONTINUE
 
 	def sherpa_installed(self):
 		python = ROOT / ".venv" / "bin" / "python"
@@ -391,6 +410,9 @@ class Window(Gtk.ApplicationWindow):
 			self.status.remove_css_class("error")
 			self.status.remove_css_class("success")
 			self.status.add_css_class("success" if state == "active" else "error")
+			self.service_buttons["start"].set_sensitive(state not in ("active", "activating", "reloading"))
+			self.service_buttons["stop"].set_sensitive(state in ("active", "activating", "reloading"))
+			self.service_buttons["restart"].set_sensitive(state == "active")
 		except (OSError, subprocess.TimeoutExpired) as error:
 			self.status.set_text("Service status unavailable: " + str(error))
 			self.status.add_css_class("error")
