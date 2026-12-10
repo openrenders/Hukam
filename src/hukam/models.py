@@ -17,9 +17,9 @@ MODEL_URL = (
 MODEL_FILES = (
 	"tokens.txt",
 	"bpe.model",
-	"encoder-epoch-12-avg-2-chunk-16-left-64.onnx",
-	"decoder-epoch-12-avg-2-chunk-16-left-64.onnx",
-	"joiner-epoch-12-avg-2-chunk-16-left-64.onnx",
+	"encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+	"decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
+	"joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx",
 )
 
 
@@ -85,8 +85,16 @@ def download_model(root):
 			members = bundle.getmembers()
 			for member in members:
 				member_path = Path(member.name)
-				if member_path.is_absolute() or ".." in member_path.parts:
-					raise RuntimeError("The model archive contains an unsafe path.")
+				if (
+					member_path.is_absolute()
+					or ".." in member_path.parts
+					or not member_path.parts
+					or member_path.parts[0] != MODEL_NAME
+					or member.issym()
+					or member.islnk()
+					or not (member.isfile() or member.isdir())
+				):
+					raise RuntimeError("The model archive contains an unsafe path or file type.")
 			bundle.extractall(staging)
 		extracted = staging / MODEL_NAME
 		if not extracted.is_dir() or not all(
