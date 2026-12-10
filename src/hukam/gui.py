@@ -5,6 +5,7 @@ import json
 import os
 import shlex
 import subprocess
+import sys
 import tempfile
 import threading
 from pathlib import Path
@@ -15,7 +16,6 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk
 
 ROOT = Path(os.environ.get("HUKAM_ROOT", Path(__file__).resolve().parents[2])).resolve()
-import sys
 sys.path.insert(0, str(ROOT / "src"))
 from hukam.models import model_is_installed
 
@@ -159,21 +159,24 @@ class Window(Gtk.ApplicationWindow):
 			"Reject a command if any recognized word scores below this value."
 		)
 		options.append(self.confidence_spin)
-		self.sherpa_threshold_label = Gtk.Label(label="Sherpa trigger threshold")
-		self.sherpa_threshold_label.set_tooltip_text(
-			"Higher values make keyword detection more selective."
-		)
-		options.append(self.sherpa_threshold_label)
-		self.sherpa_threshold_spin = Gtk.SpinButton.new_with_range(0.0, 1.0, 0.05)
-		self.sherpa_threshold_spin.set_digits(2)
-		self.sherpa_threshold_spin.set_numeric(True)
-		self.sherpa_threshold_spin.set_value(0.25)
-		options.append(self.sherpa_threshold_spin)
 		self.save_button = Gtk.Button(label="Save")
 		self.save_button.add_css_class("suggested-action")
 		self.save_button.connect("clicked", self.save_config)
 		options.append(self.save_button)
 		main_panel.append(options)
+
+		sherpa_options = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+		self.sherpa_threshold_label = Gtk.Label(label="Sherpa trigger threshold")
+		self.sherpa_threshold_label.set_tooltip_text(
+			"Higher values make keyword detection more selective."
+		)
+		sherpa_options.append(self.sherpa_threshold_label)
+		self.sherpa_threshold_spin = Gtk.SpinButton.new_with_range(0.0, 1.0, 0.05)
+		self.sherpa_threshold_spin.set_digits(2)
+		self.sherpa_threshold_spin.set_numeric(True)
+		self.sherpa_threshold_spin.set_value(0.25)
+		sherpa_options.append(self.sherpa_threshold_spin)
+		main_panel.append(sherpa_options)
 
 		self.feedback = Gtk.Label(label="Loading configuration…")
 		self.feedback.set_halign(Gtk.Align.START)
