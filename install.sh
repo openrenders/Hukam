@@ -125,6 +125,25 @@ else
 	printf 'Preserving existing config/config.json\n'
 fi
 
+RECOGNITION_BACKEND="$("$VENV_DIR/bin/python" - "$CONFIG_DIR/config.json" <<'PY'
+import json
+import sys
+
+try:
+	with open(sys.argv[1], encoding="utf-8") as file:
+		config = json.load(file)
+except (OSError, json.JSONDecodeError):
+	config = {}
+print(config.get("recognition", {}).get("backend", "vosk"))
+PY
+)"
+if [[ "$RECOGNITION_BACKEND" == "sherpa" ]]; then
+	step "Installing and verifying the configured Sherpa-ONNX backend"
+	PYTHONPATH="$ROOT_DIR/src" "$VENV_DIR/bin/python" -m hukam.models install-sherpa || fail "Sherpa-ONNX could not be installed or its command-phrase preparation check failed. Fix the reported dependency or model issue, then rerun the installer."
+else
+	printf '\nSherpa-ONNX is optional and was not installed; Vosk remains the active backend.\n'
+fi
+
 step "Installing the hukam terminal command"
 cat > "$LAUNCHER" <<EOF
 #!/usr/bin/env bash
