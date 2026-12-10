@@ -245,7 +245,7 @@ class Window(Gtk.ApplicationWindow):
 		self.confidence_spin.set_sensitive(not sherpa_selected)
 		self.sherpa_threshold_label.set_sensitive(sherpa_selected)
 		self.sherpa_threshold_spin.set_sensitive(sherpa_selected)
-		installed = self.sherpa_installed()
+		installed = self.sherpa_installed() if sherpa_selected else False
 		self.download_button.set_visible(sherpa_selected and not installed)
 		if sherpa_selected:
 			self.backend_status.set_text(
