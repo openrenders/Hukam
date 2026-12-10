@@ -320,7 +320,9 @@ class Window(Gtk.ApplicationWindow):
 		self.log_view.set_cursor_visible(True)
 		self.log_view.set_can_focus(True)
 		self.log_view.set_monospace(True)
-		self.log_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
+		self.log_view.set_wrap_mode(Gtk.WrapMode.NONE)
+		self.log_view.set_left_margin(6)
+		self.log_view.set_right_margin(6)
 		log_scroll = Gtk.ScrolledWindow()
 		log_scroll.set_policy(Gtk.PolicyType.AUTOMATIC, Gtk.PolicyType.AUTOMATIC)
 		log_scroll.set_child(self.log_view)
@@ -333,6 +335,7 @@ class Window(Gtk.ApplicationWindow):
 		self.update_compact_controls()
 		self.load_config()
 		self.refresh_status()
+		self.refresh_logs()
 		GLib.timeout_add_seconds(3, self.refresh_status)
 		GLib.timeout_add_seconds(2, self.poll_logs)
 
@@ -505,17 +508,28 @@ class Window(Gtk.ApplicationWindow):
 		return False
 
 	def poll_logs(self):
-		if self.log_revealed:
-			self.refresh_logs()
+		self.refresh_logs()
 		return GLib.SOURCE_CONTINUE
 
 	def refresh_logs(self):
 		try:
 			result = run_command([
 				"journalctl", "--user", "-u", "hukam.service",
-				"-n", "160", "-r", "--no-pager", "-o", "short-iso"
+				"-n", "200", "--no-pager", "-o", "short-iso"
 			])
-			content = result.stdout.strip() or "No service log entries yet."
+			if result.returncode:
+				content = (
+					"Could not read Hukam service logs (journalctl exit "
+					f"{result.returncode}):\n{result.stdout.strip() or 'No diagnostic output.'}"
+				)
+			elif result.stdout.strip():
+				content = result.stdout.rstrip()
+			else:
+				content = (
+					"No Hukam service log entries yet.\n\n"
+					"Start or restart the service to create service messages. "
+				"Enable Debug and save to include speech-recognition transcripts."
+				)
 			has_selection, _start, _end = self.log_buffer.get_selection_bounds()
 			if has_selection:
 				return
@@ -527,8 +541,8 @@ class Window(Gtk.ApplicationWindow):
 			if current == content:
 				return
 			self.log_buffer.set_text(content)
-			start = self.log_buffer.get_start_iter()
-			self.log_view.scroll_to_iter(start, 0.0, False, 0.0, 0.0)
+			end = self.log_buffer.get_end_iter()
+			self.log_view.scroll_to_iter(end, 0.0, False, 0.0, 0.0)
 		except (OSError, subprocess.TimeoutExpired) as error:
 			self.log_buffer.set_text("Could not read service logs:\n" + str(error))
 
