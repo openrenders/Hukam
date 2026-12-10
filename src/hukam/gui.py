@@ -42,8 +42,8 @@ def write_window_state(state):
 		with tempfile.NamedTemporaryFile(
 			"w", encoding="utf-8", dir=GUI_STATE.parent, delete=False
 		) as file:
-			json.dump(state, file, indent="\\t")
-			file.write("\\n")
+			json.dump(state, file, indent="\t")
+			file.write("\n")
 			temp_path = Path(file.name)
 		temp_path.replace(GUI_STATE)
 	finally:
@@ -432,6 +432,16 @@ class Window(Gtk.ApplicationWindow):
 				"-n", "160", "-r", "--no-pager", "-o", "short-iso"
 			])
 			content = result.stdout.strip() or "No service log entries yet."
+			has_selection, _start, _end = self.log_buffer.get_selection_bounds()
+			if has_selection:
+				return
+			current = self.log_buffer.get_text(
+				self.log_buffer.get_start_iter(),
+				self.log_buffer.get_end_iter(),
+				True
+			)
+			if current == content:
+				return
 			self.log_buffer.set_text(content)
 			start = self.log_buffer.get_start_iter()
 			self.log_view.scroll_to_iter(start, 0.0, False, 0.0, 0.0)
