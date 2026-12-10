@@ -5,11 +5,11 @@
 > حکم دو، کام لو۔
 > Hukam do, kaam lo.
 
-Hukam continuously listens for configured phrases using offline Vosk speech recognition and runs their associated commands. Recognition uses the model's unrestricted vocabulary; a command runs only when the completed transcript exactly matches a configured phrase and every recognized word meets the confidence threshold. Commands are argument arrays and are never interpreted by a shell.
+Hukam continuously listens for configured phrases using an offline recognition backend and runs their associated commands. Vosk provides unrestricted speech recognition with exact-transcript matching and a per-word confidence filter. The optional Sherpa-ONNX backend uses streaming keyword spotting: it listens for the configured phrases and reports a match without transcribing unrelated speech. Commands are argument arrays and are never interpreted by a shell.
 
 ## Design goals
 
-Hukam is designed to run on modest and low-power computers. It uses Vosk's small English model by default rather than requiring a larger, more resource-intensive speech model. The trade-off is that recognition is vocabulary- and pronunciation-sensitive: uncommon names and words may be missing from the model entirely.
+Hukam is designed to run on modest and low-power computers. Vosk's small English model remains the default and is installed with Hukam. Sherpa-ONNX is an optional English keyword-spotting backend with a small model; its runtime and model are downloaded only when requested from the GUI. Sherpa is purpose-built for configured phrases rather than unrestricted dictation.
 
 Hukam's name is the application name, not a required spoken wake word. Commands are recognized independently, without prefixes or wake words. Because the unrestricted decoder is used to avoid grammar-forced false matches, recognition may use more CPU than the former restricted-grammar mode.
 
@@ -57,7 +57,7 @@ bash install.sh --without-gui
 
 The GUI requires GTK4 introspection bindings for the system Python. On Debian/Ubuntu, these are provided by `python3-gi` and `gir1.2-gtk-4.0`. The installer does not install system packages or invoke sudo. Without GTK4, the CLI and voice service still work normally.
 
-When enabled, the GUI adds a `hukam-gui` launcher, an application-menu entry, and the Hukam SVG icon. Its compact command manager lets you add and remove commands and their trigger phrases, including multiple phrases for one command. It also has a toggleable right-hand log sidebar that refreshes automatically with newest entries at the top. Service controls, speech-debug logging, and the minimum word-confidence setting are available in the main window. Changes are saved atomically and automatically reloaded by the listener; the raw JSON is not exposed in the GUI.
+When enabled, the GUI adds a `hukam-gui` launcher, an application-menu entry, and the Hukam SVG icon. Its compact command manager lets you add and remove commands and their trigger phrases, including multiple phrases for one command. It also has a toggleable right-hand log sidebar that refreshes automatically with newest entries at the top. Service controls, speech-debug logging, and recognition settings are available in the main window. Choose Vosk or Sherpa-ONNX from the recognition dropdown. If Sherpa is not installed, a Download button installs its optional Python runtime and English model inside Hukam's virtual environment. Downloading does not switch the active backend; select Sherpa and Save when it is ready. Saving a backend change automatically restarts the service. The Vosk confidence setting is disabled for Sherpa, which has its own keyword trigger-threshold setting. Changes are saved atomically; the raw JSON is not exposed in the GUI.
 
 If `~/.local/bin` is not in your PATH, add this to your shell profile:
 
@@ -147,10 +147,12 @@ Edit `config/config.json`. The installer copies `config/config.example.json` onl
 - `audio.sample_rate` — microphone sample rate (default `16000`).
 - `audio.block_size` — audio callback block size (default `8000`).
 - `audio.device` — input device name/index, or `null` for the system default.
-- `recognition.confidence_threshold` — minimum confidence required for **every word** in a recognized command (default `0.65`, range `0.0`–`1.0`).
+- `recognition.backend` — `vosk` (default) or `sherpa`.
+- `recognition.confidence_threshold` — Vosk only; minimum confidence required for **every word** in a recognized command (default `0.65`, range `0.0`–`1.0`).
+- `recognition.sherpa_threshold` — Sherpa only; keyword trigger threshold (default `0.25`, range `0.0`–`1.0`). Higher values make detection more selective.
 - `commands` — phrase lists and their command argument arrays.
 
-A command is executed only when the unrestricted final transcript exactly matches one configured phrase and every word's confidence is at least the configured threshold. If Vosk does not provide word-level confidence data, Hukam rejects the candidate rather than running it. This is a conservative filter, not a guarantee that speech recognition can never make a mistake. Raise the threshold to reject more uncertain matches; lower it if your voice or microphone consistently produces low scores.
+With Vosk, a command is executed only when the unrestricted final transcript exactly matches one configured phrase and every word's confidence is at least the configured threshold. If Vosk does not provide word-level confidence data, Hukam rejects the candidate. With Sherpa, the keyword spotter is configured only with your command phrases and a command runs when one is detected. Its trigger threshold controls the balance between missed detections and false activations; it is not the same measurement as Vosk's word confidence. Sherpa currently requires a 16000 Hz microphone sample rate.
 
 Other behavior:
 
@@ -187,11 +189,11 @@ Run `bash uninstall.sh`. It removes the command launcher, optional GUI launcher/
 
 ## Privacy
 
-Speech recognition runs locally using Vosk. Hukam does not send microphone audio to a remote recognition service. Configured commands may have their own network behavior. When debug mode is enabled, recognized speech is written to the local systemd journal.
+Speech recognition runs locally using either Vosk or Sherpa-ONNX. Hukam does not send microphone audio to a remote recognition service. Configured commands may have their own network behavior. When debug mode is enabled, recognized speech is written to the local systemd journal.
 
 ## Model attribution
 
-The default model is Vosk `vosk-model-small-en-us-0.15`, created by Alpha Cephei and distributed under Apache-2.0 terms. See the [Vosk model catalogue](https://alphacephei.com/vosk/models).
+The default model is Vosk `vosk-model-small-en-us-0.15`, created by Alpha Cephei and distributed under Apache-2.0 terms. See the [Vosk model catalogue](https://alphacephei.com/vosk/models). The optional Sherpa backend uses the English `sherpa-onnx-kws-zipformer-gigaspeech-3.3M-2024-01-01` model from the sherpa-onnx project. See the [Sherpa keyword-spotting model documentation](https://k2-fsa.github.io/sherpa/onnx/kws/pretrained_models/index.html).
 
 ## License
 
