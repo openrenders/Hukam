@@ -48,6 +48,7 @@ function render_commands() {
 		remove.className = "button remove";
 		remove.textContent = "Remove";
 		remove.addEventListener("click", () => {
+			sync_commands();
 			state.config.commands.splice(index, 1);
 			render_commands();
 		});
@@ -70,6 +71,7 @@ function render_commands() {
 		add_phrase.className = "button secondary";
 		add_phrase.textContent = "+ Add phrase";
 		add_phrase.addEventListener("click", () => {
+			sync_commands();
 			item.phrases.push("");
 			render_commands();
 		});
@@ -88,6 +90,7 @@ function render_commands() {
 			remove_phrase.textContent = "×";
 			remove_phrase.title = "Remove phrase";
 			remove_phrase.addEventListener("click", () => {
+				sync_commands();
 				item.phrases.splice(phrase_index, 1);
 				render_commands();
 			});
@@ -183,6 +186,7 @@ by_id("backend").addEventListener("change", update_backend_ui);
 by_id("confidence").addEventListener("input", () => { by_id("confidence-value").value = Number(by_id("confidence").value).toFixed(2); });
 by_id("sherpa-threshold").addEventListener("input", () => { by_id("sherpa-value").value = Number(by_id("sherpa-threshold").value).toFixed(2); });
 by_id("add-command").addEventListener("click", () => {
+	sync_commands();
 	state.config.commands.push({ command: [], phrases: [""] });
 	render_commands();
 });
