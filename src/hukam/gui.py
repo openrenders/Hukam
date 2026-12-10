@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 import sys
+import threading
 import tempfile
 import threading
 from pathlib import Path
@@ -109,6 +110,15 @@ class HukamWindow(Gtk.ApplicationWindow):
 			request_id = request.get("id")
 			action = request.get("action")
 			payload = request.get("payload") or {}
+			if action == "install_sherpa":
+				def worker():
+					try:
+						response = {"ok": True, "data": self.dispatch(action, payload)}
+					except Exception as error:
+						response = {"ok": False, "error": str(error)}
+					GLib.idle_add(self.reply, request_id, response)
+				threading.Thread(target=worker, daemon=True).start()
+				return
 			result = self.dispatch(action, payload)
 			self.reply(request_id, {"ok": True, "data": result})
 		except Exception as error:
