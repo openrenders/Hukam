@@ -6,6 +6,7 @@ import os
 import shlex
 import subprocess
 import tempfile
+import threading
 from pathlib import Path
 
 import gi
@@ -14,6 +15,10 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, Gtk
 
 ROOT = Path(os.environ.get("HUKAM_ROOT", Path(__file__).resolve().parents[2])).resolve()
+import sys
+sys.path.insert(0, str(ROOT / "src"))
+from hukam.models import model_is_installed
+
 CONFIG = ROOT / "config" / "config.json"
 
 
@@ -83,6 +88,27 @@ class Window(Gtk.ApplicationWindow):
 			service_row.append(button)
 		root.append(service_row)
 
+		backend_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+		backend_label = Gtk.Label(label="Recognition")
+		backend_label.set_halign(Gtk.Align.START)
+		backend_row.append(backend_label)
+		self.backend_dropdown = Gtk.DropDown.new_from_strings(["Vosk", "Sherpa-ONNX"])
+		self.backend_dropdown.set_tooltip_text("Choose the speech-recognition backend.")
+		self.backend_dropdown.connect("notify::selected", self.backend_changed)
+		backend_row.append(self.backend_dropdown)
+		self.download_button = Gtk.Button(label="Download")
+		self.download_button.set_tooltip_text(
+			"Install the optional Sherpa-ONNX runtime and English keyword model."
+		)
+		self.download_button.connect("clicked", self.download_sherpa)
+		backend_row.append(self.download_button)
+		self.backend_status = Gtk.Label(label="")
+		self.backend_status.set_halign(Gtk.Align.START)
+		self.backend_status.set_hexpand(True)
+		self.backend_status.add_css_class("dim-label")
+		backend_row.append(self.backend_status)
+		root.append(backend_row)
+
 		self.body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
 		self.body.set_vexpand(True)
 		root.append(self.body)
@@ -133,6 +159,16 @@ class Window(Gtk.ApplicationWindow):
 			"Reject a command if any recognized word scores below this value."
 		)
 		options.append(self.confidence_spin)
+		self.sherpa_threshold_label = Gtk.Label(label="Sherpa trigger threshold")
+		self.sherpa_threshold_label.set_tooltip_text(
+			"Higher values make keyword detection more selective."
+		)
+		options.append(self.sherpa_threshold_label)
+		self.sherpa_threshold_spin = Gtk.SpinButton.new_with_range(0.0, 1.0, 0.05)
+		self.sherpa_threshold_spin.set_digits(2)
+		self.sherpa_threshold_spin.set_numeric(True)
+		self.sherpa_threshold_spin.set_value(0.25)
+		options.append(self.sherpa_threshold_spin)
 		self.save_button = Gtk.Button(label="Save")
 		self.save_button.add_css_class("suggested-action")
 		self.save_button.connect("clicked", self.save_config)
@@ -181,6 +217,82 @@ class Window(Gtk.ApplicationWindow):
 		self.refresh_status()
 		GLib.timeout_add_seconds(3, self.refresh_status)
 		GLib.timeout_add_seconds(2, self.poll_logs)
+
+	def sherpa_installed(self):
+		python = ROOT / ".venv" / "bin" / "python"
+		if not model_is_installed(ROOT) or not python.is_file():
+			return False
+		try:
+			result = subprocess.run(
+				[str(python), "-c", "import sherpa_onnx"],
+				stdout=subprocess.DEVNULL,
+				stderr=subprocess.DEVNULL,
+				check=False,
+				timeout=8
+			)
+			return result.returncode == 0
+		except (OSError, subprocess.TimeoutExpired):
+			return False
+
+	def backend_changed(self, _dropdown, _param):
+		self.update_backend_controls()
+
+	def update_backend_controls(self):
+		sherpa_selected = self.backend_dropdown.get_selected() == 1
+		self.confidence_spin.set_sensitive(not sherpa_selected)
+		self.sherpa_threshold_label.set_sensitive(sherpa_selected)
+		self.sherpa_threshold_spin.set_sensitive(sherpa_selected)
+		installed = self.sherpa_installed()
+		self.download_button.set_visible(sherpa_selected and not installed)
+		if sherpa_selected:
+			self.backend_status.set_text(
+				"Sherpa is ready." if installed else "Optional model/runtime not installed."
+			)
+		else:
+			self.backend_status.set_text("Vosk is included.")
+
+	def download_sherpa(self, _button):
+		self.download_button.set_sensitive(False)
+		self.download_button.set_label("Installing…")
+		self.backend_status.set_text("Preparing the optional Sherpa-ONNX backend…")
+
+		def worker():
+			python = ROOT / ".venv" / "bin" / "python"
+			try:
+				process = subprocess.Popen(
+					[str(python), "-m", "hukam.models", "install-sherpa"],
+					cwd=ROOT,
+					stdout=subprocess.PIPE,
+					stderr=subprocess.STDOUT,
+					text=True,
+					bufsize=1
+				)
+				if process.stdout is not None:
+					for line in process.stdout:
+						message = line.strip()
+						if message:
+							GLib.idle_add(self.backend_status.set_text, message)
+				return_code = process.wait()
+				GLib.idle_add(self.finish_sherpa_download, return_code, "")
+			except OSError as error:
+				GLib.idle_add(self.finish_sherpa_download, 1, str(error))
+
+		threading.Thread(target=worker, daemon=True).start()
+
+	def finish_sherpa_download(self, return_code, error):
+		self.download_button.set_sensitive(True)
+		self.download_button.set_label("Download")
+		if return_code == 0 and self.sherpa_installed():
+			self.update_backend_controls()
+			self.backend_status.set_text("Sherpa is ready. Save to switch to it.")
+		else:
+			self.download_button.set_visible(
+				self.backend_dropdown.get_selected() == 1
+			)
+			self.backend_status.set_text(
+				error or "Installation failed. Check the application logs."
+			)
+		return GLib.SOURCE_REMOVE
 
 	def set_feedback(self, message, error=False):
 		self.feedback.set_text(message)
@@ -249,9 +361,16 @@ class Window(Gtk.ApplicationWindow):
 				})
 			self.debug_switch.set_active(bool(self.config_data.get("debug", False)))
 			recognition = self.config_data.get("recognition", {})
+			self.backend_dropdown.set_selected(
+				1 if recognition.get("backend", "vosk") == "sherpa" else 0
+			)
 			self.confidence_spin.set_value(
 				float(recognition.get("confidence_threshold", 0.65))
 			)
+			self.sherpa_threshold_spin.set_value(
+				float(recognition.get("sherpa_threshold", 0.25))
+			)
+			self.update_backend_controls()
 			self.render_commands()
 			self.set_feedback("Configuration loaded.")
 		except (OSError, json.JSONDecodeError, ValueError) as error:
@@ -400,14 +519,21 @@ class Window(Gtk.ApplicationWindow):
 			raise ValueError("Add at least one command before saving.")
 		data["commands"] = commands
 		data["debug"] = self.debug_switch.get_active()
+		backend = "sherpa" if self.backend_dropdown.get_selected() == 1 else "vosk"
+		if backend == "sherpa" and not self.sherpa_installed():
+			raise ValueError("Download and install Sherpa-ONNX before switching to it.")
 		data["recognition"] = {
-			"confidence_threshold": self.confidence_spin.get_value()
+			"backend": backend,
+			"confidence_threshold": self.confidence_spin.get_value(),
+			"sherpa_threshold": self.sherpa_threshold_spin.get_value()
 		}
 		return data
 
 	def save_config(self, _button):
 		try:
+			previous_backend = self.config_data.get("recognition", {}).get("backend", "vosk")
 			data = self.collect_config()
+			new_backend = data["recognition"]["backend"]
 			CONFIG.parent.mkdir(parents=True, exist_ok=True)
 			temp_path = None
 			try:
@@ -422,7 +548,20 @@ class Window(Gtk.ApplicationWindow):
 				if temp_path is not None and temp_path.exists():
 					temp_path.unlink()
 			self.config_data = data
-			self.set_feedback("Saved. The running listener will reload these changes automatically.")
+			if new_backend != previous_backend:
+				result = run_command(["systemctl", "--user", "restart", "hukam.service"])
+				if result.returncode:
+					self.set_feedback(
+						"Saved, but the service could not restart. Restart Hukam manually.",
+						True
+					)
+				else:
+					self.set_feedback("Saved. Hukam restarted with " + new_backend + ".")
+			else:
+				self.set_feedback(
+					"Saved. The running listener will reload these changes automatically."
+				)
+			self.update_backend_controls()
 		except (OSError, ValueError) as error:
 			self.set_feedback("Changes not saved: " + str(error), True)
 
