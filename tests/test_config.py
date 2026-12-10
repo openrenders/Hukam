@@ -130,3 +130,69 @@ def test_invalid_json_has_location(tmp_path):
 	path.write_text("{", encoding="utf-8")
 	with pytest.raises(ConfigError, match="line 1"):
 		load_config(path)
+
+
+
+def test_recognition_backend_defaults_to_vosk(tmp_path):
+	path = tmp_path / "config.json"
+	write_config(path, {
+		"commands": [
+			{"phrases": ["hello"], "command": ["/usr/bin/true"]}
+		]
+	})
+	result = load_config(path)
+	assert result["recognition"]["backend"] == "vosk"
+	assert result["recognition"]["sherpa_threshold"] == 0.25
+
+
+def test_sherpa_backend_and_threshold_are_loaded(tmp_path):
+	path = tmp_path / "config.json"
+	write_config(path, {
+		"recognition": {
+			"backend": "sherpa",
+			"sherpa_threshold": 0.4
+		},
+		"commands": [
+			{"phrases": ["hello"], "command": ["/usr/bin/true"]}
+		]
+	})
+	result = load_config(path)
+	assert result["recognition"]["backend"] == "sherpa"
+	assert result["recognition"]["sherpa_threshold"] == 0.4
+
+
+@pytest.mark.parametrize("value", ["whisper", "Vosk", None, [], {}])
+def test_invalid_recognition_backend_is_rejected(tmp_path, value):
+	path = tmp_path / "config.json"
+	write_config(path, {
+		"recognition": {"backend": value},
+		"commands": [
+			{"phrases": ["hello"], "command": ["/usr/bin/true"]}
+		]
+	})
+	with pytest.raises(ConfigError, match="recognition.backend"):
+		load_config(path)
+
+
+@pytest.mark.parametrize("value", [-0.1, 1.1, True, "0.7"])
+def test_invalid_sherpa_threshold_is_rejected(tmp_path, value):
+	path = tmp_path / "config.json"
+	write_config(path, {
+		"recognition": {"sherpa_threshold": value},
+		"commands": [
+			{"phrases": ["hello"], "command": ["/usr/bin/true"]}
+		]
+	})
+	with pytest.raises(ConfigError, match="sherpa_threshold"):
+		load_config(path)
+
+
+def test_newline_in_phrase_is_rejected(tmp_path):
+	path = tmp_path / "config.json"
+	write_config(path, {
+		"commands": [
+			{"phrases": ["hello\nworld"], "command": ["/usr/bin/true"]}
+		]
+	})
+	with pytest.raises(ConfigError, match="invalid phrase"):
+		load_config(path)
