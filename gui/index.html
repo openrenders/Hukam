@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Hukam</title>
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+	<header class="titlebar">
+		<div class="brand-mark">H</div>
+		<div class="window-title">Hukam</div>
+		<div class="titlebar-controls">
+			<button class="window-button" data-window="minimize" aria-label="Minimize">−</button>
+			<button class="window-button" data-window="maximize" aria-label="Maximize">□</button>
+			<button class="window-button close" data-window="close" aria-label="Close">×</button>
+		</div>
+	</header>
+	<main>
+		<section class="intro">
+			<div><h1>Your voice commands</h1><p>حکم دو، کام لو۔</p></div>
+			<div class="backend-control">
+				<label for="backend">Recognition backend</label>
+				<select id="backend"><option value="vosk">Vosk</option><option value="sherpa">Sherpa-ONNX</option></select>
+				<button id="download-sherpa" class="button secondary" hidden>Install Sherpa</button>
+			</div>
+		</section>
+		<section class="service-card">
+			<div class="service-indicator"><span id="status-dot"></span><div><strong id="service-state">Checking service…</strong><small>Hukam user service</small></div></div>
+			<div class="actions">
+				<button class="button" data-service="start">Start</button>
+				<button class="button secondary" data-service="stop">Stop</button>
+				<button class="button secondary" data-service="restart">Restart</button>
+			</div>
+		</section>
+		<div class="section-heading"><div><h2>Commands</h2><p>Match a spoken phrase to an action.</p></div><button id="add-command" class="button primary">＋ Add command</button></div>
+		<div id="commands" class="commands"></div>
+		<section class="settings-card">
+			<div class="settings-heading"><h2>Recognition &amp; settings</h2><button id="toggle-logs" class="button secondary">Show logs</button></div>
+			<div class="settings-grid">
+				<label class="setting"><span>Debug logging</span><input id="debug" type="checkbox"></label>
+				<label class="setting" id="confidence-setting"><span>Minimum word confidence <output id="confidence-value">0.65</output></span><input id="confidence" type="range" min="0" max="1" step="0.05"></label>
+				<label class="setting" id="sherpa-setting" hidden><span>Sherpa trigger threshold <output id="sherpa-value">0.25</output></span><input id="sherpa-threshold" type="range" min="0" max="1" step="0.05"></label>
+			</div>
+			<div class="save-row"><span id="feedback" role="status">Loading configuration…</span><button id="save" class="button primary">Save changes</button></div>
+		</section>
+		<section id="logs-panel" class="settings-card logs-panel" hidden>
+			<div class="settings-heading"><div><h2>Recent activity</h2><p>Newest entries first.</p></div><button id="refresh-logs" class="button secondary">Refresh</button></div>
+			<pre id="logs">Loading logs…</pre>
+		</section>
+	</main>
+	<script src="app.js"></script>
+</body>
+</html>
