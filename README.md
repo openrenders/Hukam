@@ -11,7 +11,7 @@ Hukam continuously listens for configured phrases using an offline recognition b
 
 Hukam is designed to run on modest and low-power computers. Vosk's small English model remains the default and is installed with Hukam. Sherpa-ONNX is an optional English keyword-spotting backend with a small model; its runtime and model are downloaded only when requested from the GUI. Sherpa is purpose-built for configured phrases rather than unrestricted dictation.
 
-Hukam's name is the application name, not a required spoken wake word. Commands are recognized independently, without prefixes or wake words. Because the unrestricted decoder is used to avoid grammar-forced false matches, recognition may use more CPU than the former restricted-grammar mode.
+Hukam's name is the application name, not a required spoken wake word. Commands are recognized independently, without prefixes or wake words. Vosk's unrestricted decoder avoids grammar-forced false matches, but may use more CPU than the former restricted-grammar mode.
 
 ## Status
 
@@ -32,7 +32,7 @@ The installer is designed to be safely rerun after interruption. It checks each 
 Everything belonging to the application stays inside the cloned directory:
 
 - `.venv/` — isolated Python environment
-- `model/` — downloaded Vosk model
+- `model/` — downloaded Vosk model and, if selected, optional Sherpa model
 - `config/config.json` — your personal configuration
 - `logs/install.log` — installer output
 
@@ -110,7 +110,9 @@ To inspect what the model hears, enable the top-level `debug` option in `config/
 		"device": null
 	},
 	"recognition": {
-		"confidence_threshold": 0.65
+		"backend": "vosk",
+		"confidence_threshold": 0.65,
+		"sherpa_threshold": 0.25
 	},
 	"commands": [
 		{
@@ -127,7 +129,7 @@ Save the file and wait about a second for the automatic configuration reload. No
 hukam logs
 ```
 
-Debug mode logs partial transcripts as `DEBUG partial:` and completed unrestricted transcripts as `DEBUG heard:`, including the weakest word-confidence score. Debug mode does not start a second recognizer and does not change command matching. Set `"debug": false` when finished if you do not want recognized speech written to the journal.
+With Vosk, debug mode logs partial transcripts as `DEBUG partial:` and completed unrestricted transcripts as `DEBUG heard:`, including the weakest word-confidence score. With Sherpa, it logs detected command phrases instead of general transcripts. Debug mode does not start a second recognizer or change command matching. Set `"debug": false` when finished if you do not want recognized speech written to the journal.
 
 ### Bash completion
 
@@ -158,7 +160,8 @@ Other behavior:
 
 - Multiple phrases can map to the same command.
 - Each command is an argument array; shell expansion, pipes, and redirects are not implied.
-- Phrase, confidence threshold, and debug changes reload automatically while the listener is running.
+- Phrase, recognition-threshold, and debug changes reload automatically while the listener is running.
+- Backend changes made in the GUI are saved and restart the service automatically. If you edit `recognition.backend` manually, restart Hukam to apply it.
 - Invalid edits do not replace the last known-good configuration.
 - Duplicate phrases are ignored after their first occurrence and reported when that config revision is loaded.
 - Audio-device settings take effect after restarting the service.
