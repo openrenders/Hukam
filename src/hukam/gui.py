@@ -58,7 +58,7 @@ class HukamWindow(Gtk.ApplicationWindow):
 			max(860, int(self.window_state.get("width", 1040))),
 			max(600, int(self.window_state.get("height", 760)))
 		)
-		self.set_de decorated(False)
+		self.set_decorated(False)
 		self.connect("close-request", self.persist_window_state)
 
 		self.manager = WebKit.UserContentManager()
@@ -68,7 +68,9 @@ class HukamWindow(Gtk.ApplicationWindow):
 		self.webview.set_hexpand(True)
 		self.webview.set_vexpand(True)
 		self.webview.load_uri((WEB_DIR / "index.html").as_uri())
-		self.set_child(self.webview)
+		window_handle = Gtk.WindowHandle()
+		window_handle.set_child(self.webview)
+		self.set_child(window_handle)
 
 	def read_window_state(self):
 		try:
@@ -160,13 +162,13 @@ class HukamWindow(Gtk.ApplicationWindow):
 			data = payload.get("config")
 			if not isinstance(data, dict) or not isinstance(data.get("commands"), list):
 				raise ValueError("Invalid configuration data.")
-			write_config(data)
 			previous_backend = payload.get("previous_backend", "vosk")
 			new_backend = data.get("recognition", {}).get("backend", "vosk")
 			if new_backend == "sherpa" and not (
 				model_is_installed(ROOT) and self.sherpa_runtime_installed()
 			):
 				raise ValueError("Install Sherpa-ONNX before switching to it.")
+			write_config(data)
 			if new_backend != previous_backend:
 				result = run_command(["systemctl", "--user", "restart", "hukam.service"], timeout=30)
 				if result.returncode:
