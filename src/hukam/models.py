@@ -41,6 +41,8 @@ def install_runtime(root):
 		cwd=root,
 		check=True
 	)
+	if importlib.util.find_spec("numpy") is None:
+		raise RuntimeError("NumPy did not install correctly. Retry the Sherpa download from the GUI.")
 	if importlib.util.find_spec("sherpa_onnx") is None:
 		raise RuntimeError("Sherpa-ONNX did not install correctly.")
 	if not Path(sys.executable).with_name("sherpa-onnx-cli").is_file():
