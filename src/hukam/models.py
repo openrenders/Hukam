@@ -43,6 +43,8 @@ def install_runtime(root):
 	)
 	if importlib.util.find_spec("sherpa_onnx") is None:
 		raise RuntimeError("Sherpa-ONNX did not install correctly.")
+	if not Path(sys.executable).with_name("sherpa-onnx-cli").is_file():
+		raise RuntimeError("The Sherpa-ONNX command-line tools did not install correctly.")
 	print("Sherpa-ONNX runtime installed.", flush=True)
 
 
