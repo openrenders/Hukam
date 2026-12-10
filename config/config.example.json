@@ -6,7 +6,9 @@
 		"device": null
 	},
 	"recognition": {
-		"confidence_threshold": 0.65
+		"backend": "vosk",
+		"confidence_threshold": 0.65,
+		"sherpa_threshold": 0.25
 	},
 	"commands": [
 		{
