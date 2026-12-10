@@ -88,22 +88,20 @@ class Window(Gtk.ApplicationWindow):
 		provider = Gtk.CssProvider()
 		provider.load_from_data(
 			"""
-			headerbar {
-				min-height: 30px;
-				padding: 0;
+			.hukam_window_bar {
+				min-height: 32px;
+				padding: 0 3px;
 			}
-			headerbar > box {
-				min-height: 30px;
-				padding: 0 4px;
-			}
-			headerbar button,
-			headerbar dropdown {
+			.hukam_window_bar button,
+			.hukam_window_bar dropdown {
 				min-height: 26px;
-				padding-top: 0;
-				padding-bottom: 0;
+				padding: 0 5px;
 			}
-			headerbar label.caption {
-				font-size: 0.85em;
+			.hukam_window_bar label {
+				font-size: 0.9em;
+			}
+			windowhandle {
+				padding: 0;
 			}
 			textview.log-view text selection {
 				background-color: #3584e4;
@@ -117,29 +115,23 @@ class Window(Gtk.ApplicationWindow):
 			Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
 		)
 
-		header = Gtk.HeaderBar()
-		header.set_title_widget(Gtk.Label(label="Hukam"))
-		header.set_size_request(-1, 34)
-		header.set_show_title_buttons(True)
+		self.set_titlebar(None)
+		self.show_native_titlebar = bool(self.window_state.get("show_native_titlebar", False))
+		self.set_decorated(self.show_native_titlebar)
 
 		self.backend_dropdown = Gtk.DropDown.new_from_strings(["Vosk", "Sherpa-ONNX"])
 		self.backend_dropdown.set_tooltip_text("Choose the speech-recognition backend.")
 		self.backend_dropdown.connect("notify::selected", self.backend_changed)
-		header.pack_start(self.backend_dropdown)
 
 		self.download_button = Gtk.Button(label="Download")
 		self.download_button.set_tooltip_text(
 			"Install the optional Sherpa-ONNX runtime and English keyword model."
 		)
 		self.download_button.connect("clicked", self.download_sherpa)
-		header.pack_start(self.download_button)
 
 		self.backend_status = Gtk.Label(label="")
 		self.backend_status.add_css_class("dim-label")
 		self.backend_status.add_css_class("caption")
-		header.pack_start(self.backend_status)
-
-		self.set_titlebar(header)
 
 		self.service_buttons = {}
 		self.service_button_labels = {}
