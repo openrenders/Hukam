@@ -246,7 +246,7 @@ class Window(Gtk.ApplicationWindow):
 		self.native_titlebar_toggle = Gtk.CheckButton(label="Native title bar")
 		self.native_titlebar_toggle.set_active(self.show_native_titlebar)
 		self.native_titlebar_toggle.set_tooltip_text(
-			"Use the desktop's normal window decorations instead of the compact Hukam title strip."
+			"Show the desktop's native window decorations in addition to the compact Hukam controls."
 		)
 		self.native_titlebar_toggle.connect("toggled", self.toggle_native_titlebar)
 		options.append(self.native_titlebar_toggle)
