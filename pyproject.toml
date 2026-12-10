@@ -10,7 +10,7 @@ requires-python = ">=3.10,<3.14"
 dependencies = ["vosk==0.3.45", "sounddevice>=0.5,<0.6"]
 
 [project.optional-dependencies]
-sherpa = ["numpy>=1.23,<3", "click>=8,<9", "sherpa-onnx>=1.12,<3", "sherpa-onnx-bin>=1.12,<3"]
+sherpa = ["numpy>=1.23,<3", "click>=8,<9", "sentencepiece>=0.2,<1", "sherpa-onnx>=1.12,<3", "sherpa-onnx-bin>=1.12,<3"]
 
 [tool.setuptools.packages.find]
 where = ["src"]
