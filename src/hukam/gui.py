@@ -105,7 +105,7 @@ class HukamWindow(Gtk.ApplicationWindow):
 
 	def handle_message(self, _manager, message):
 		try:
-			request = json.loads(message.get_js_value().to_string())
+			request = json.loads(message.to_json(0))
 			request_id = request.get("id")
 			action = request.get("action")
 			payload = request.get("payload") or {}
