@@ -41,7 +41,11 @@ def load_config(path):
 	recognition = data.get("recognition", {})
 	if not isinstance(recognition, dict):
 		raise ConfigError("'recognition' must be an object.")
+	backend = recognition.get("backend", "vosk")
+	if backend not in ("vosk", "sherpa"):
+		raise ConfigError("'recognition.backend' must be 'vosk' or 'sherpa'.")
 	confidence_threshold = recognition.get("confidence_threshold", 0.65)
+	sherpa_threshold = recognition.get("sherpa_threshold", 0.25)
 	if (
 		not isinstance(confidence_threshold, (int, float))
 		or isinstance(confidence_threshold, bool)
@@ -49,6 +53,14 @@ def load_config(path):
 	):
 		raise ConfigError(
 			"'recognition.confidence_threshold' must be a number from 0.0 to 1.0."
+		)
+	if (
+		not isinstance(sherpa_threshold, (int, float))
+		or isinstance(sherpa_threshold, bool)
+		or not 0.0 <= sherpa_threshold <= 1.0
+	):
+		raise ConfigError(
+			"'recognition.sherpa_threshold' must be a number from 0.0 to 1.0."
 		)
 
 	entries = data.get("commands")
@@ -71,7 +83,12 @@ def load_config(path):
 		):
 			raise ConfigError(f"Entry {index + 1} needs a non-empty string-array 'command'.")
 		for phrase in phrases:
-			if not isinstance(phrase, str) or not phrase.strip():
+			if (
+				not isinstance(phrase, str)
+				or not phrase.strip()
+				or "\n" in phrase
+				or "\r" in phrase
+			):
 				raise ConfigError(f"Entry {index + 1} contains an invalid phrase.")
 			normalized = " ".join(phrase.casefold().split())
 			if normalized in phrase_map:
@@ -84,7 +101,11 @@ def load_config(path):
 	return {
 		"debug": debug,
 		"audio": {"sample_rate": sample_rate, "block_size": block_size, "device": device},
-		"recognition": {"confidence_threshold": float(confidence_threshold)},
+		"recognition": {
+			"backend": backend,
+			"confidence_threshold": float(confidence_threshold),
+			"sherpa_threshold": float(sherpa_threshold)
+		},
 		"phrase_map": phrase_map,
 		"duplicates": duplicates
 	}
