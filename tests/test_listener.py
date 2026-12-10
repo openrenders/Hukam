@@ -76,3 +76,19 @@ def test_confident_exact_command_is_executed(tmp_path, monkeypatch):
 	listener.execute_command("start dictation", 0.88)
 
 	assert executed == [["/usr/bin/true"]]
+
+
+
+def test_sherpa_keyword_match_executes_without_vosk_confidence(tmp_path, monkeypatch):
+	listener = make_listener(tmp_path, "start dictation", [0.0, 0.0])
+	listener.backend = "sherpa"
+	listener.recognition = {"backend": "sherpa", "confidence_threshold": 0.99}
+	executed = []
+	monkeypatch.setattr(
+		"hukam.listener.subprocess.Popen",
+		lambda command, **_kwargs: executed.append(command)
+	)
+
+	listener.execute_command("start dictation", None)
+
+	assert executed == [["/usr/bin/true"]]
