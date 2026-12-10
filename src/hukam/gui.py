@@ -187,11 +187,11 @@ class Window(Gtk.ApplicationWindow):
 			service_row.append(self.service_buttons[action])
 		root.append(service_row)
 
-		self.body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+		self.body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
 		self.body.set_vexpand(True)
 		root.append(self.body)
 
-		main_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
+		main_panel = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
 		main_panel.set_hexpand(True)
 		main_panel.set_vexpand(True)
 		self.body.append(main_panel)
@@ -311,7 +311,6 @@ class Window(Gtk.ApplicationWindow):
 		show_labels = width <= 0 or width >= 900
 		for label in self.service_button_labels.values():
 			label.set_visible(show_labels)
-		return GLib.SOURCE_CONTINUE
 
 	def sherpa_installed(self):
 		python = ROOT / ".venv" / "bin" / "python"
@@ -563,10 +562,10 @@ class Window(Gtk.ApplicationWindow):
 			card = Gtk.Frame()
 			card.add_css_class("card")
 			content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-			content.set_margin_top(8)
-			content.set_margin_bottom(8)
-			content.set_margin_start(8)
-			content.set_margin_end(8)
+			content.set_margin_top(5)
+			content.set_margin_bottom(5)
+			content.set_margin_start(5)
+			content.set_margin_end(5)
 			card.set_child(content)
 
 			top = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
