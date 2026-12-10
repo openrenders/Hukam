@@ -63,8 +63,9 @@ class HukamWindow(Gtk.ApplicationWindow):
 		self.connect("close-request", self.persist_window_state)
 
 		self.manager = WebKit.UserContentManager()
-		self.manager.register_script_message_handler("hukam")
 		self.manager.connect("script-message-received::hukam", self.handle_message)
+		if not self.manager.register_script_message_handler("hukam"):
+			raise RuntimeError("Could not register the Hukam WebView bridge.")
 		self.webview = WebKit.WebView.new_with_user_content_manager(self.manager)
 		self.webview.set_hexpand(True)
 		self.webview.set_vexpand(True)
