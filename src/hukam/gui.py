@@ -22,14 +22,14 @@ from hukam.models import model_is_installed
 CONFIG = ROOT / "config" / "config.json"
 
 
-def run_command(args):
+def run_command(args, timeout=8):
 	return subprocess.run(
 		args,
 		text=True,
 		stdout=subprocess.PIPE,
 		stderr=subprocess.STDOUT,
 		check=False,
-		timeout=8
+		timeout=timeout
 	)
 
 
@@ -552,7 +552,7 @@ class Window(Gtk.ApplicationWindow):
 					temp_path.unlink()
 			self.config_data = data
 			if new_backend != previous_backend:
-				result = run_command(["systemctl", "--user", "restart", "hukam.service"])
+				result = run_command(["systemctl", "--user", "restart", "hukam.service"], timeout=30)
 				if result.returncode:
 					self.set_feedback(
 						"Saved, but the service could not restart. Restart Hukam manually.",
