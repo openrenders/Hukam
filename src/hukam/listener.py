@@ -8,7 +8,6 @@ import threading
 import time
 from pathlib import Path
 
-import sounddevice as sd
 from vosk import KaldiRecognizer, Model
 
 from hukam.config import ConfigError, load_config
@@ -235,6 +234,14 @@ class HukamListener:
 			print(f"ERROR: could not execute {command[0]!r}: {error}", flush=True)
 
 	def run(self):
+		try:
+			import sounddevice as sd
+		except (ImportError, OSError) as error:
+			raise RuntimeError(
+				f"Microphone input is unavailable: {error}. "
+				"Install PortAudio and the sounddevice runtime."
+			) from error
+
 		loaded = load_config(self.config_path)
 		backend = loaded["recognition"]["backend"]
 		if backend == "vosk":
