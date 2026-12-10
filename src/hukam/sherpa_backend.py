@@ -70,9 +70,9 @@ class SherpaKeywordRecognizer:
 		model_dir = model_path(root)
 		self.spotter = sherpa_onnx.KeywordSpotter(
 			tokens=str(model_dir / "tokens.txt"),
-			encoder=str(model_dir / "encoder-epoch-12-avg-2-chunk-16-left-64.onnx"),
-			decoder=str(model_dir / "decoder-epoch-12-avg-2-chunk-16-left-64.onnx"),
-			joiner=str(model_dir / "joiner-epoch-12-avg-2-chunk-16-left-64.onnx"),
+			encoder=str(model_dir / "encoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"),
+			decoder=str(model_dir / "decoder-epoch-12-avg-2-chunk-16-left-64.int8.onnx"),
+			joiner=str(model_dir / "joiner-epoch-12-avg-2-chunk-16-left-64.int8.onnx"),
 			num_threads=1,
 			max_active_paths=4,
 			keywords_file=str(self.keywords_file),
