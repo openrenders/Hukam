@@ -88,14 +88,22 @@ class Window(Gtk.ApplicationWindow):
 		provider.load_from_data(
 			"""
 			headerbar {
-				min-height: 36px;
-				padding-top: 2px;
-				padding-bottom: 2px;
+				min-height: 30px;
+				padding: 0;
 			}
-			headerbar button {
-				min-height: 28px;
-				padding-top: 2px;
-				padding-bottom: 2px;
+			headerbar > box {
+				min-height: 30px;
+				padding: 0 4px;
+				spacing: 4px;
+			}
+			headerbar button,
+			headerbar dropdown {
+				min-height: 26px;
+				padding-top: 0;
+				padding-bottom: 0;
+			}
+			headerbar label.caption {
+				font-size: 0.85em;
 			}
 			textview.log-view text selection {
 				background-color: #3584e4;
@@ -111,6 +119,37 @@ class Window(Gtk.ApplicationWindow):
 
 		header = Gtk.HeaderBar()
 		header.set_title_widget(Gtk.Label(label="Hukam"))
+		header.set_size_request(-1, 34)
+		header.set_show_title_buttons(True)
+
+		self.backend_dropdown = Gtk.DropDown.new_from_strings(["Vosk", "Sherpa-ONNX"])
+		self.backend_dropdown.set_tooltip_text("Choose the speech-recognition backend.")
+		self.backend_dropdown.connect("notify::selected", self.backend_changed)
+		header.pack_start(self.backend_dropdown)
+
+		self.download_button = Gtk.Button(label="Download")
+		self.download_button.set_tooltip_text(
+			"Install the optional Sherpa-ONNX runtime and English keyword model."
+		)
+		self.download_button.connect("clicked", self.download_sherpa)
+		header.pack_start(self.download_button)
+
+		self.backend_status = Gtk.Label(label="")
+		self.backend_status.add_css_class("dim-label")
+		self.backend_status.add_css_class("caption")
+		header.pack_start(self.backend_status)
+
+		for label, action, icon_name in (
+			("Start", "start", "media-playback-start-symbolic"),
+			("Stop", "stop", "media-playback-stop-symbolic"),
+			("Restart", "restart", "view-refresh-symbolic")
+		):
+			button = Gtk.Button()
+			button.set_icon_name(icon_name)
+			button.set_tooltip_text(label + " Hukam service")
+			button.connect("clicked", self.service_action, action)
+			header.pack_end(button)
+
 		self.logs_toggle = Gtk.ToggleButton(label="Logs")
 		self.logs_toggle.set_tooltip_text("Show or hide recent service logs")
 		self.logs_toggle.connect("toggled", self.toggle_logs)
@@ -140,32 +179,7 @@ class Window(Gtk.ApplicationWindow):
 		self.status.set_halign(Gtk.Align.START)
 		self.status.set_hexpand(True)
 		service_row.append(self.status)
-		for label, action in (("Start", "start"), ("Stop", "stop"), ("Restart", "restart")):
-			button = Gtk.Button(label=label)
-			button.connect("clicked", self.service_action, action)
-			service_row.append(button)
 		root.append(service_row)
-
-		backend_row = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-		backend_label = Gtk.Label(label="Recognition")
-		backend_label.set_halign(Gtk.Align.START)
-		backend_row.append(backend_label)
-		self.backend_dropdown = Gtk.DropDown.new_from_strings(["Vosk", "Sherpa-ONNX"])
-		self.backend_dropdown.set_tooltip_text("Choose the speech-recognition backend.")
-		self.backend_dropdown.connect("notify::selected", self.backend_changed)
-		backend_row.append(self.backend_dropdown)
-		self.download_button = Gtk.Button(label="Download")
-		self.download_button.set_tooltip_text(
-			"Install the optional Sherpa-ONNX runtime and English keyword model."
-		)
-		self.download_button.connect("clicked", self.download_sherpa)
-		backend_row.append(self.download_button)
-		self.backend_status = Gtk.Label(label="")
-		self.backend_status.set_halign(Gtk.Align.START)
-		self.backend_status.set_hexpand(True)
-		self.backend_status.add_css_class("dim-label")
-		backend_row.append(self.backend_status)
-		root.append(backend_row)
 
 		self.body = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
 		self.body.set_vexpand(True)
