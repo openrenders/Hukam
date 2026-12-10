@@ -94,7 +94,6 @@ class Window(Gtk.ApplicationWindow):
 			headerbar > box {
 				min-height: 30px;
 				padding: 0 4px;
-				spacing: 4px;
 			}
 			headerbar button,
 			headerbar dropdown {
