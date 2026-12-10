@@ -47,6 +47,8 @@ def install_runtime(root):
 		raise RuntimeError("The Sherpa command-line dependency click did not install correctly. Retry the Sherpa download from the GUI.")
 	if importlib.util.find_spec("sentencepiece") is None:
 		raise RuntimeError("The Sherpa BPE dependency sentencepiece did not install correctly. Retry the Sherpa download from the GUI.")
+	if importlib.util.find_spec("pypinyin") is None:
+		raise RuntimeError("The Sherpa text conversion dependency pypinyin did not install correctly. Retry the Sherpa download from the GUI.")
 	if importlib.util.find_spec("sherpa_onnx") is None:
 		raise RuntimeError("Sherpa-ONNX did not install correctly.")
 	if not Path(sys.executable).with_name("sherpa-onnx-cli").is_file():
@@ -121,9 +123,40 @@ def download_model(root):
 			shutil.rmtree(staging)
 
 
+def verify_phrase_preparation(root):
+	root = Path(root).resolve()
+	model_dir = model_path(root)
+	cli_path = Path(sys.executable).with_name("sherpa-onnx-cli")
+	with tempfile.TemporaryDirectory(prefix="hukam-sherpa-check-") as temp_dir:
+		raw_path = Path(temp_dir) / "verify.txt"
+		output_path = Path(temp_dir) / "verify.tokens"
+		raw_path.write_text("HELLO HUKAM @HUKAM_VERIFY\\n", encoding="utf-8")
+		try:
+			subprocess.run(
+				[
+					str(cli_path), "text2token",
+					"--tokens", str(model_dir / "tokens.txt"),
+					"--tokens-type", "bpe",
+					"--bpe-model", str(model_dir / "bpe.model"),
+					str(raw_path), str(output_path)
+				],
+				check=True,
+				capture_output=True,
+				text=True,
+				timeout=30
+			)
+		except subprocess.CalledProcessError as error:
+			detail = (error.stderr or error.stdout or "").strip()
+			raise RuntimeError("Sherpa phrase-preparation verification failed: " + detail) from error
+		if not output_path.is_file() or not output_path.stat().st_size:
+			raise RuntimeError("Sherpa phrase-preparation verification produced no token output.")
+	print("Sherpa command-phrase preparation verified.", flush=True)
+
+
 def install(root):
 	install_runtime(root)
 	download_model(root)
+	verify_phrase_preparation(root)
 
 
 def find_root():
@@ -141,12 +174,17 @@ def find_root():
 
 def main():
 	parser = argparse.ArgumentParser(description="Manage optional Hukam recognition models.")
-	parser.add_argument("action", choices=("install-sherpa",))
+	parser.add_argument("action", choices=("install-sherpa", "verify-sherpa"),)
 	args = parser.parse_args()
 	root = find_root()
 	try:
 		if args.action == "install-sherpa":
 			install(root)
+		elif args.action == "verify-sherpa":
+			install_runtime(root)
+			if not model_is_installed(root):
+				raise RuntimeError("The Sherpa model is not installed.")
+			verify_phrase_preparation(root)
 	except (OSError, RuntimeError, subprocess.CalledProcessError) as error:
 		print(f"ERROR: {error}", file=sys.stderr)
 		return 1
