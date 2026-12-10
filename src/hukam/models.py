@@ -45,6 +45,8 @@ def install_runtime(root):
 		raise RuntimeError("NumPy did not install correctly. Retry the Sherpa download from the GUI.")
 	if importlib.util.find_spec("click") is None:
 		raise RuntimeError("The Sherpa command-line dependency click did not install correctly. Retry the Sherpa download from the GUI.")
+	if importlib.util.find_spec("sentencepiece") is None:
+		raise RuntimeError("The Sherpa BPE dependency sentencepiece did not install correctly. Retry the Sherpa download from the GUI.")
 	if importlib.util.find_spec("sherpa_onnx") is None:
 		raise RuntimeError("Sherpa-ONNX did not install correctly.")
 	if not Path(sys.executable).with_name("sherpa-onnx-cli").is_file():
