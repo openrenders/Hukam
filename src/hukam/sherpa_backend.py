@@ -1,6 +1,8 @@
 """Sherpa-ONNX streaming keyword-spotting backend."""
 
+import shutil
 import subprocess
+import sys
 import tempfile
 from pathlib import Path
 
@@ -21,6 +23,13 @@ def build_keyword_file(root, phrases):
 			"Sherpa-ONNX model is missing. Open the Hukam GUI and download it."
 		)
 
+	cli_path = Path(sys.executable).with_name("sherpa-onnx-cli")
+	if not cli_path.is_file():
+		found = shutil.which("sherpa-onnx-cli")
+		if not found:
+			raise RuntimeError("The Sherpa-ONNX text2token tool is missing. Use the GUI's Download button to install the optional runtime.")
+		cli_path = Path(found)
+
 	raw_lines = []
 	keyword_map = {}
 	for index, phrase in enumerate(sorted(phrases), start=1):
@@ -38,7 +47,7 @@ def build_keyword_file(root, phrases):
 		try:
 			subprocess.run(
 				[
-					"sherpa-onnx-cli", "text2token",
+					str(cli_path), "text2token",
 					"--tokens", str(model_dir / "tokens.txt"),
 					"--tokens-type", "bpe",
 					"--bpe-model", str(model_dir / "bpe.model"),
