@@ -30,10 +30,12 @@ SERVICE_FILE="$USER_SERVICE_DIR/hukam.service"
 MODEL_URL="https://huggingface.co/rhasspy/vosk-models/resolve/e7ac2109d134b5f2404ba95389b2fb51916d4cab/en/vosk-model-small-en-us-0.15.zip"
 MODEL_SHA256="30f26242c4eb449f948e42cb302dd7a686cb29a3423a8367f99ff41780942498"
 
+COLOR=false
+if [[ -t 1 && ! -v NO_COLOR ]]; then COLOR=true; fi
+
 mkdir -p "$LOG_DIR" "$ROOT_DIR/model" "$CONFIG_DIR" "$USER_BIN" "$USER_SERVICE_DIR" "$BASH_COMPLETION_DIR"
 touch "$LOG_FILE"
 exec > >(tee >(sed -u -E 's/\x1B\[[0-9;]*[[:alpha:]]//g' >> "$LOG_FILE")) 2>&1
-COLOR=false
 RED=""
 GREEN=""
 YELLOW=""
@@ -41,8 +43,7 @@ BLUE=""
 CYAN=""
 DIM=""
 RESET=""
-if [[ -t 1 && ! -v NO_COLOR ]]; then
-	COLOR=true
+if [[ "$COLOR" == true ]]; then
 	printf -v RED '\033[31;1m'
 	printf -v GREEN '\033[32;1m'
 	printf -v YELLOW '\033[33;1m'
@@ -94,7 +95,7 @@ status() {
 }
 
 fail() {
-	if [[ -t 2 && ! -v NO_COLOR ]]; then
+	if [[ "$COLOR" == true ]]; then
 		printf '\033[31;1m\nERROR:\033[0m %s\n' "$1" >&2
 	else
 		printf '\nERROR: %s\n' "$1" >&2
