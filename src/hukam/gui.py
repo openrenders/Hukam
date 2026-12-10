@@ -13,13 +13,42 @@ from pathlib import Path
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import GLib, Gtk
+from gi.repository import Gdk, GLib, Gtk
 
 ROOT = Path(os.environ.get("HUKAM_ROOT", Path(__file__).resolve().parents[2])).resolve()
 sys.path.insert(0, str(ROOT / "src"))
 from hukam.models import model_is_installed
 
 CONFIG = ROOT / "config" / "config.json"
+GUI_STATE = Path(
+	os.environ.get("XDG_CONFIG_HOME", Path.home() / ".config")
+) / "hukam" / "gui.json"
+
+
+def read_window_state():
+	try:
+		state = json.loads(GUI_STATE.read_text(encoding="utf-8"))
+		if not isinstance(state, dict):
+			return {}
+		return state
+	except (OSError, json.JSONDecodeError):
+		return {}
+
+
+def write_window_state(state):
+	GUI_STATE.parent.mkdir(parents=True, exist_ok=True)
+	temp_path = None
+	try:
+		with tempfile.NamedTemporaryFile(
+			"w", encoding="utf-8", dir=GUI_STATE.parent, delete=False
+		) as file:
+			json.dump(state, file, indent="\\t")
+			file.write("\\n")
+			temp_path = Path(file.name)
+		temp_path.replace(GUI_STATE)
+	finally:
+		if temp_path is not None and temp_path.exists():
+			temp_path.unlink()
 
 
 def run_command(args, timeout=8):
@@ -46,10 +75,39 @@ def read_config():
 class Window(Gtk.ApplicationWindow):
 	def __init__(self, app):
 		super().__init__(application=app, title="Hukam")
-		self.set_default_size(900, 620)
+		self.window_state = read_window_state()
+		width = max(860, int(self.window_state.get("width", 1040)))
+		height = max(600, int(self.window_state.get("height", 760)))
+		self.set_default_size(width, height)
 		self.commands = []
 		self.config_data = {}
-		self.log_revealed = False
+		self.log_revealed = bool(self.window_state.get("logs_visible", False))
+		self.connect("close-request", self.persist_window_state)
+
+		provider = Gtk.CssProvider()
+		provider.load_from_data(
+			"""
+			headerbar {
+				min-height: 36px;
+				padding-top: 2px;
+				padding-bottom: 2px;
+			}
+			headerbar button {
+				min-height: 28px;
+				padding-top: 2px;
+				padding-bottom: 2px;
+			}
+			textview.log-view text selection {
+				background-color: #3584e4;
+				color: #ffffff;
+			}
+			"""
+		)
+		Gtk.StyleContext.add_provider_for_display(
+			Gdk.Display.get_default(),
+			provider,
+			Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION
+		)
 
 		header = Gtk.HeaderBar()
 		header.set_title_widget(Gtk.Label(label="Hukam"))
@@ -59,11 +117,11 @@ class Window(Gtk.ApplicationWindow):
 		header.pack_end(self.logs_toggle)
 		self.set_titlebar(header)
 
-		root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6)
-		root.set_margin_top(10)
-		root.set_margin_bottom(10)
-		root.set_margin_start(12)
-		root.set_margin_end(12)
+		root = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4)
+		root.set_margin_top(8)
+		root.set_margin_bottom(8)
+		root.set_margin_start(10)
+		root.set_margin_end(10)
 		self.set_child(root)
 
 		brand = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
@@ -137,7 +195,7 @@ class Window(Gtk.ApplicationWindow):
 		self.command_scroll.set_vexpand(True)
 		main_panel.append(self.command_scroll)
 
-		options = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=8)
+		options = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
 		self.debug_switch = Gtk.Switch()
 		self.debug_switch.set_valign(Gtk.Align.CENTER)
 		options.append(self.debug_switch)
@@ -146,11 +204,12 @@ class Window(Gtk.ApplicationWindow):
 		debug_label.set_hexpand(True)
 		debug_label.set_tooltip_text("Log unrestricted partial and final transcripts")
 		options.append(debug_label)
-		threshold_label = Gtk.Label(label="Min. word confidence")
-		threshold_label.set_tooltip_text(
-			"Every recognized word must meet this confidence score before a command runs."
+
+		self.threshold_row = Gtk.Box(
+			orientation=Gtk.Orientation.HORIZONTAL, spacing=6
 		)
-		options.append(threshold_label)
+		self.threshold_label = Gtk.Label(label="Min. word confidence")
+		self.threshold_row.append(self.threshold_label)
 		self.confidence_spin = Gtk.SpinButton.new_with_range(0.0, 1.0, 0.05)
 		self.confidence_spin.set_digits(2)
 		self.confidence_spin.set_numeric(True)
@@ -158,25 +217,22 @@ class Window(Gtk.ApplicationWindow):
 		self.confidence_spin.set_tooltip_text(
 			"Reject a command if any recognized word scores below this value."
 		)
-		options.append(self.confidence_spin)
+		self.threshold_row.append(self.confidence_spin)
+		self.sherpa_threshold_spin = Gtk.SpinButton.new_with_range(0.0, 1.0, 0.05)
+		self.sherpa_threshold_spin.set_digits(2)
+		self.sherpa_threshold_spin.set_numeric(True)
+		self.sherpa_threshold_spin.set_value(0.25)
+		self.sherpa_threshold_spin.set_tooltip_text(
+			"Higher values make keyword detection more selective."
+		)
+		self.threshold_row.append(self.sherpa_threshold_spin)
+		options.append(self.threshold_row)
+
 		self.save_button = Gtk.Button(label="Save")
 		self.save_button.add_css_class("suggested-action")
 		self.save_button.connect("clicked", self.save_config)
 		options.append(self.save_button)
 		main_panel.append(options)
-
-		sherpa_options = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
-		self.sherpa_threshold_label = Gtk.Label(label="Sherpa trigger threshold")
-		self.sherpa_threshold_label.set_tooltip_text(
-			"Higher values make keyword detection more selective."
-		)
-		sherpa_options.append(self.sherpa_threshold_label)
-		self.sherpa_threshold_spin = Gtk.SpinButton.new_with_range(0.0, 1.0, 0.05)
-		self.sherpa_threshold_spin.set_digits(2)
-		self.sherpa_threshold_spin.set_numeric(True)
-		self.sherpa_threshold_spin.set_value(0.25)
-		sherpa_options.append(self.sherpa_threshold_spin)
-		main_panel.append(sherpa_options)
 
 		self.feedback = Gtk.Label(label="Loading configuration…")
 		self.feedback.set_halign(Gtk.Align.START)
@@ -205,8 +261,10 @@ class Window(Gtk.ApplicationWindow):
 
 		self.log_buffer = Gtk.TextBuffer()
 		self.log_view = Gtk.TextView(buffer=self.log_buffer)
+		self.log_view.add_css_class("log-view")
 		self.log_view.set_editable(False)
-		self.log_view.set_cursor_visible(False)
+		self.log_view.set_cursor_visible(True)
+		self.log_view.set_can_focus(True)
 		self.log_view.set_monospace(True)
 		self.log_view.set_wrap_mode(Gtk.WrapMode.WORD_CHAR)
 		log_scroll = Gtk.ScrolledWindow()
@@ -215,6 +273,8 @@ class Window(Gtk.ApplicationWindow):
 		log_scroll.set_vexpand(True)
 		log_panel.append(log_scroll)
 		self.log_sidebar.set_child(log_panel)
+		self.logs_toggle.set_active(self.log_revealed)
+		self.log_sidebar.set_reveal_child(self.log_revealed)
 
 		self.load_config()
 		self.refresh_status()
@@ -242,9 +302,16 @@ class Window(Gtk.ApplicationWindow):
 
 	def update_backend_controls(self):
 		sherpa_selected = self.backend_dropdown.get_selected() == 1
-		self.confidence_spin.set_sensitive(not sherpa_selected)
-		self.sherpa_threshold_label.set_sensitive(sherpa_selected)
-		self.sherpa_threshold_spin.set_sensitive(sherpa_selected)
+		self.threshold_label.set_text(
+			"Sherpa trigger threshold" if sherpa_selected else "Min. word confidence"
+		)
+		self.threshold_label.set_tooltip_text(
+			"Higher values make keyword detection more selective."
+			if sherpa_selected else
+			"Every recognized word must meet this confidence score before a command runs."
+		)
+		self.confidence_spin.set_visible(not sherpa_selected)
+		self.sherpa_threshold_spin.set_visible(sherpa_selected)
 		installed = self.sherpa_installed() if sherpa_selected else False
 		self.download_button.set_visible(sherpa_selected and not installed)
 		if sherpa_selected:
@@ -331,8 +398,27 @@ class Window(Gtk.ApplicationWindow):
 	def toggle_logs(self, button):
 		self.log_revealed = button.get_active()
 		self.log_sidebar.set_reveal_child(self.log_revealed)
+		self.window_state["logs_visible"] = self.log_revealed
+		try:
+			write_window_state(self.window_state)
+		except OSError as error:
+			self.set_feedback("Could not save window preferences: " + str(error), True)
 		if self.log_revealed:
 			self.refresh_logs()
+
+	def persist_window_state(self, _window):
+		width = self.get_width()
+		height = self.get_height()
+		if width > 0:
+			self.window_state["width"] = width
+		if height > 0:
+			self.window_state["height"] = height
+		self.window_state["logs_visible"] = self.log_revealed
+		try:
+			write_window_state(self.window_state)
+		except OSError as error:
+			print("Could not save Hukam GUI preferences:", error, file=sys.stderr)
+		return False
 
 	def poll_logs(self):
 		if self.log_revealed:
