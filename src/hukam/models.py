@@ -2,6 +2,7 @@
 
 import argparse
 import importlib.util
+import os
 import shutil
 import subprocess
 import sys
@@ -117,11 +118,24 @@ def install(root):
 	download_model(root)
 
 
+def find_root():
+	override = os.environ.get("HUKAM_ROOT")
+	if override:
+		return Path(override).expanduser().resolve()
+	current = Path.cwd().resolve()
+	if (current / "config" / "config.example.json").is_file():
+		return current
+	for parent in Path(__file__).resolve().parents:
+		if (parent / "config" / "config.example.json").is_file():
+			return parent
+	raise RuntimeError("Cannot locate Hukam's installation directory. Run the GUI from its installed launcher.")
+
+
 def main():
 	parser = argparse.ArgumentParser(description="Manage optional Hukam recognition models.")
 	parser.add_argument("action", choices=("install-sherpa",))
 	args = parser.parse_args()
-	root = Path(__file__).resolve().parents[2]
+	root = find_root()
 	try:
 		if args.action == "install-sherpa":
 			install(root)
