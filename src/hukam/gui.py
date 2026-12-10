@@ -167,6 +167,37 @@ class Window(Gtk.ApplicationWindow):
 		root.set_margin_end(6)
 		self.set_child(root)
 
+		window_handle = Gtk.WindowHandle()
+		window_bar = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=5)
+		window_bar.add_css_class("hukam_window_bar")
+		window_title = Gtk.Label(label="Hukam")
+		window_title.set_hexpand(True)
+		window_title.set_halign(Gtk.Align.START)
+		window_bar.append(window_title)
+		window_bar.append(self.backend_dropdown)
+		window_bar.append(self.download_button)
+		window_bar.append(self.backend_status)
+
+		minimize_button = Gtk.Button()
+		minimize_button.set_icon_name("window-minimize-symbolic")
+		minimize_button.set_tooltip_text("Minimize")
+		minimize_button.connect("clicked", lambda _button: self.minimize())
+		window_bar.append(minimize_button)
+
+		self.maximize_button = Gtk.Button()
+		self.maximize_button.set_icon_name("window-maximize-symbolic")
+		self.maximize_button.set_tooltip_text("Maximize")
+		self.maximize_button.connect("clicked", self.toggle_maximize)
+		window_bar.append(self.maximize_button)
+
+		close_button = Gtk.Button()
+		close_button.set_icon_name("window-close-symbolic")
+		close_button.set_tooltip_text("Close Hukam")
+		close_button.connect("clicked", lambda _button: self.close())
+		window_bar.append(close_button)
+		window_handle.set_child(window_bar)
+		root.append(window_handle)
+
 		brand = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=0)
 		title = Gtk.Label(label="Your voice commands")
 		title.add_css_class("title-3")
@@ -220,6 +251,13 @@ class Window(Gtk.ApplicationWindow):
 		main_panel.append(self.command_scroll)
 
 		options = Gtk.Box(orientation=Gtk.Orientation.HORIZONTAL, spacing=6)
+		self.native_titlebar_toggle = Gtk.CheckButton(label="Native title bar")
+		self.native_titlebar_toggle.set_active(self.show_native_titlebar)
+		self.native_titlebar_toggle.set_tooltip_text(
+			"Use the desktop's normal window decorations instead of the compact Hukam title strip."
+		)
+		self.native_titlebar_toggle.connect("toggled", self.toggle_native_titlebar)
+		options.append(self.native_titlebar_toggle)
 		self.debug_switch = Gtk.Switch()
 		self.debug_switch.set_valign(Gtk.Align.CENTER)
 		options.append(self.debug_switch)
@@ -305,6 +343,25 @@ class Window(Gtk.ApplicationWindow):
 		self.refresh_status()
 		GLib.timeout_add_seconds(3, self.refresh_status)
 		GLib.timeout_add_seconds(2, self.poll_logs)
+
+	def toggle_maximize(self, _button):
+		if self.is_maximized():
+			self.unmaximize()
+			self.maximize_button.set_icon_name("window-maximize-symbolic")
+			self.maximize_button.set_tooltip_text("Maximize")
+		else:
+			self.maximize()
+			self.maximize_button.set_icon_name("window-restore-symbolic")
+			self.maximize_button.set_tooltip_text("Restore")
+
+	def toggle_native_titlebar(self, button):
+		self.show_native_titlebar = button.get_active()
+		self.set_decorated(self.show_native_titlebar)
+		self.window_state["show_native_titlebar"] = self.show_native_titlebar
+		try:
+			write_window_state(self.window_state)
+		except OSError as error:
+			self.set_feedback("Could not save window preferences: " + str(error), True)
 
 	def update_compact_controls(self, *_args):
 		width = self.get_width()
@@ -433,6 +490,7 @@ class Window(Gtk.ApplicationWindow):
 		self.log_revealed = button.get_active()
 		self.log_sidebar.set_reveal_child(self.log_revealed)
 		self.window_state["logs_visible"] = self.log_revealed
+		self.window_state["show_native_titlebar"] = self.show_native_titlebar
 		try:
 			write_window_state(self.window_state)
 		except OSError as error:
